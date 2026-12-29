@@ -89,7 +89,8 @@ fun DashboardScreen(
     myPendingCount: Int = 0,
     onOpenPublish: () -> Unit = {},
     onSignOut: () -> Unit,
-    onMessage: (String) -> Unit
+    onMessage: (String) -> Unit,
+    accountCard: @Composable () -> Unit = {}
 ) {
     val context = LocalContext.current
     val notifPermissionLauncher = rememberLauncherForActivityResult(
@@ -116,6 +117,8 @@ fun DashboardScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        item { accountCard() }
+
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),

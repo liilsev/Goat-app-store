@@ -1,0 +1,50 @@
+name: Build Goat Store APK
+on:
+  push:
+    branches: [main, goat-account-link]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      # The permanent key lives in repository secrets. Without them a throwaway
+      # key is made, and Google sign-in will not work in that APK.
+      - name: Set up the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.GOAT_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.GOAT_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
+            password="$KEYSTORE_PASSWORD"
+          else
+            echo "::warning::No signing key secret; using a throwaway key"
+            password=goat-release-build
+            keytool -genkeypair -keystore my-upload-key.jks -storepass "$password" -keypass "$password" -alias upload -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Goat Store"
+          fi
+          echo "STORE_PASSWORD=$password" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$password" >> "$GITHUB_ENV"
+      - name: Note a missing Firebase config
+        run: |
+          [ -f app/google-services.json ] || echo "::warning::No app/google-services.json; sign-in and the catalog are off in this APK"
+      - name: Build APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app:assembleRelease
+      - name: Show which key signed the APK
+        run: |
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --verbose --min-sdk-version 21 --print-certs app/build/outputs/apk/release/*.apk > signature.txt
+          grep -E "Verified using v[123] |SHA-1" signature.txt
+          for v in 1 2 3; do grep -q "Verified using v$v scheme.*: true" signature.txt; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: goat-store-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

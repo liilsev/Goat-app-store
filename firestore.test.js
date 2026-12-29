@@ -99,7 +99,7 @@ beforeEach(async () => {
 test("Unauthenticated users cannot read or write any collection", async () => {
   const db = testEnv.unauthenticatedContext().firestore();
   await assertFails(db.collection("apps").where("visibility", "==", "STORE").get());
-  await assertFails(db.collection("users").doc(ALICE_UID).set(buildUserPayload(ALICE_UID)));
+  await assertFails(db.collection("store_users").doc(ALICE_UID).set(buildUserPayload(ALICE_UID)));
   await assertFails(db.collection("crash_reports").get());
   await assertFails(db.collection("admin_vault").doc("config").get());
 });
@@ -110,17 +110,17 @@ test("User profile isolation, preferences update, and privilege-escalation guard
   const adminDb = testEnv.authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true }).firestore();
 
   // Alice creates own profile
-  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).set(buildUserPayload(ALICE_UID)));
+  await assertSucceeds(aliceDb.collection("store_users").doc(ALICE_UID).set(buildUserPayload(ALICE_UID)));
 
   // Alice cannot self-suspend or add ghost field
   await assertFails(
-    aliceDb.collection("users").doc(ALICE_UID).update({
+    aliceDb.collection("store_users").doc(ALICE_UID).update({
       accountStatus: "SUSPENDED",
       updatedAt: pastDate(1000),
     })
   );
   await assertFails(
-    aliceDb.collection("users").doc(ALICE_UID).update({
+    aliceDb.collection("store_users").doc(ALICE_UID).update({
       isAdmin: true,
       updatedAt: pastDate(1000),
     })
@@ -128,7 +128,7 @@ test("User profile isolation, preferences update, and privilege-escalation guard
 
   // Alice can update her own preferences & heartbeat
   await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).update({
+    aliceDb.collection("store_users").doc(ALICE_UID).update({
       autoInstall: true,
       lastActiveAt: pastDate(1000),
       updatedAt: pastDate(1000),
@@ -136,17 +136,17 @@ test("User profile isolation, preferences update, and privilege-escalation guard
   );
 
   // Bob cannot read Alice's profile or list users
-  await assertFails(bobDb.collection("users").doc(ALICE_UID).get());
-  await assertFails(bobDb.collection("users").get());
+  await assertFails(bobDb.collection("store_users").doc(ALICE_UID).get());
+  await assertFails(bobDb.collection("store_users").get());
 
   // Spoofed unverified admin email is rejected
   const spoofDb = testEnv.authenticatedContext("spoof_99", { email: ADMIN_EMAIL, email_verified: false }).firestore();
-  await assertFails(spoofDb.collection("users").get());
+  await assertFails(spoofDb.collection("store_users").get());
 
   // Verified bootstrapped admin can list users and change accountStatus
-  await assertSucceeds(adminDb.collection("users").get());
+  await assertSucceeds(adminDb.collection("store_users").get());
   await assertSucceeds(
-    adminDb.collection("users").doc(ALICE_UID).update({
+    adminDb.collection("store_users").doc(ALICE_UID).update({
       accountStatus: "SUSPENDED",
       updatedAt: pastDate(500),
     })
@@ -207,7 +207,7 @@ test("User publisher approval workflow: pending review, admin approve/reject, is
   const bobDb = testEnv.authenticatedContext(BOB_UID, { email: "bob@example.com", email_verified: true }).firestore();
   const ts = pastDate(5000);
 
-  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).set(buildUserPayload(ALICE_UID)));
+  await assertSucceeds(aliceDb.collection("store_users").doc(ALICE_UID).set(buildUserPayload(ALICE_UID)));
 
   const alicePendingApp = {
     ...buildAppPayload(ALICE_UID, "PENDING_REVIEW"),
@@ -377,7 +377,7 @@ test("User publisher approval workflow: pending review, admin approve/reject, is
 
   // Suspended Alice cannot submit new apps or update her existing app
   await assertSucceeds(
-    adminDb.collection("users").doc(ALICE_UID).update({
+    adminDb.collection("store_users").doc(ALICE_UID).update({
       accountStatus: "SUSPENDED",
       updatedAt: pastDate(250),
     })
@@ -393,7 +393,7 @@ test("User publisher approval workflow: pending review, admin approve/reject, is
 
   // Restored Alice can delete her own app
   await assertSucceeds(
-    adminDb.collection("users").doc(ALICE_UID).update({
+    adminDb.collection("store_users").doc(ALICE_UID).update({
       accountStatus: "ACTIVE",
       updatedAt: pastDate(100),
     })
@@ -409,7 +409,7 @@ test("Crash reports, analytics events, downloads, and admin vault protections", 
 
   // Alice creates a download record under her own subcollection
   await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).collection("downloads").doc("dl_1").set({
+    aliceDb.collection("store_users").doc(ALICE_UID).collection("downloads").doc("dl_1").set({
       appId: "app_store_1",
       appName: "Goat Notes",
       packageName: "com.goat.notes",
@@ -423,8 +423,8 @@ test("Crash reports, analytics events, downloads, and admin vault protections", 
       updatedAt: ts,
     })
   );
-  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("downloads").get());
-  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("downloads").get());
+  await assertSucceeds(aliceDb.collection("store_users").doc(ALICE_UID).collection("downloads").get());
+  await assertFails(bobDb.collection("store_users").doc(ALICE_UID).collection("downloads").get());
 
   // Alice files a crash report
   await assertSucceeds(

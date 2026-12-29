@@ -79,11 +79,11 @@ class GoatRepository(private val db: FirebaseFirestore) {
     }
 
     suspend fun ensureUserProfile(installedCount: Int): Result<UserProfile> {
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
+        var path = "store_users/${auth.currentUser?.uid ?: "unauthenticated"}"
         return try {
             val user = auth.currentUser ?: throw IllegalStateException("Not authenticated")
             val uid = user.uid
-            val ref = db.collection("users").document(uid)
+            val ref = db.collection("store_users").document(uid)
             path = ref.path
             val snap = ref.get().await()
             val displayName = (user.displayName?.takeIf { it.isNotBlank() }
@@ -140,9 +140,9 @@ class GoatRepository(private val db: FirebaseFirestore) {
 
     fun observeMyProfile(): Flow<UserProfile?> = flow {
         val uid = requireUserId()
-        val path = "users/$uid"
+        val path = "store_users/$uid"
         emitAll(
-            db.collection("users").document(uid)
+            db.collection("store_users").document(uid)
                 .snapshots()
                 .map { snap ->
                     snap.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
@@ -164,10 +164,10 @@ class GoatRepository(private val db: FirebaseFirestore) {
         checkIntervalMinutes: Long? = null,
         installedCount: Long? = null
     ): Result<Unit> {
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
+        var path = "store_users/${auth.currentUser?.uid ?: "unauthenticated"}"
         return try {
             val uid = requireUserId()
-            val ref = db.collection("users").document(uid)
+            val ref = db.collection("store_users").document(uid)
             path = ref.path
             val updates = mutableMapOf<String, Any>(
                 "lastActiveAt" to FieldValue.serverTimestamp(),
@@ -192,7 +192,7 @@ class GoatRepository(private val db: FirebaseFirestore) {
     }
 
     fun observeApps(includeAdminOnly: Boolean): Flow<List<ManagedApp>> = flow {
-        val uid = requireUserId()
+        val uid = currentUserId()
         val path = "apps"
         val query: Query = if (includeAdminOnly) {
             db.collection("apps")
@@ -234,7 +234,7 @@ class GoatRepository(private val db: FirebaseFirestore) {
         includeAdminOnly: Boolean,
         isOwner: Boolean = false
     ): Flow<List<AppRelease>> = flow {
-        val uid = requireUserId()
+        val uid = currentUserId()
         val path = "apps/$appId/releases"
         val base = db.collection("apps").document(appId).collection("releases")
         val query: Query = when {
@@ -257,9 +257,9 @@ class GoatRepository(private val db: FirebaseFirestore) {
 
     fun observeMyDownloads(): Flow<List<DownloadRecord>> = flow {
         val uid = requireUserId()
-        val path = "users/$uid/downloads"
+        val path = "store_users/$uid/downloads"
         emitAll(
-            db.collection("users").document(uid).collection("downloads")
+            db.collection("store_users").document(uid).collection("downloads")
                 .snapshots()
                 .map { snap ->
                     snap.toObjects(DownloadRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
@@ -276,10 +276,10 @@ class GoatRepository(private val db: FirebaseFirestore) {
         app: ManagedApp,
         status: DownloadStatus = DownloadStatus.QUEUED
     ): Result<String> {
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/downloads"
+        var path = "store_users/${auth.currentUser?.uid ?: "unauthenticated"}/downloads"
         return try {
             val uid = requireUserId()
-            val ref = db.collection("users").document(uid).collection("downloads").document()
+            val ref = db.collection("store_users").document(uid).collection("downloads").document()
             path = ref.path
             val payload = mapOf(
                 "appId" to app.id,
@@ -312,10 +312,10 @@ class GoatRepository(private val db: FirebaseFirestore) {
         totalBytes: Long,
         errorMessage: String? = null
     ): Result<Unit> {
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/downloads/$downloadId"
+        var path = "store_users/${auth.currentUser?.uid ?: "unauthenticated"}/downloads/$downloadId"
         return try {
             val uid = requireUserId()
-            val ref = db.collection("users").document(uid).collection("downloads").document(downloadId)
+            val ref = db.collection("store_users").document(uid).collection("downloads").document(downloadId)
             path = ref.path
             val updates = mutableMapOf<String, Any>(
                 "status" to status.name,
@@ -338,10 +338,10 @@ class GoatRepository(private val db: FirebaseFirestore) {
     }
 
     suspend fun deleteDownloadRecord(downloadId: String): Result<Unit> {
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/downloads/$downloadId"
+        var path = "store_users/${auth.currentUser?.uid ?: "unauthenticated"}/downloads/$downloadId"
         return try {
             val uid = requireUserId()
-            val ref = db.collection("users").document(uid).collection("downloads").document(downloadId)
+            val ref = db.collection("store_users").document(uid).collection("downloads").document(downloadId)
             path = ref.path
             ref.delete().await()
             Result.success(Unit)
@@ -525,9 +525,9 @@ class GoatRepository(private val db: FirebaseFirestore) {
 
     fun observeAllUsers(): Flow<List<UserProfile>> = flow {
         val uid = requireUserId()
-        val path = "users"
+        val path = "store_users"
         emitAll(
-            db.collection("users").snapshots()
+            db.collection("store_users").snapshots()
                 .map { snap ->
                     snap.toObjects(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
                         .sortedByDescending { it.lastActiveAt?.seconds ?: 0L }
@@ -555,10 +555,10 @@ class GoatRepository(private val db: FirebaseFirestore) {
     }
 
     suspend fun setUserAccountStatus(targetUid: String, status: String): Result<Unit> {
-        val path = "users/$targetUid"
+        val path = "store_users/$targetUid"
         return try {
             requireUserId()
-            db.collection("users").document(targetUid)
+            db.collection("store_users").document(targetUid)
                 .update(
                     mapOf(
                         "accountStatus" to if (status == "SUSPENDED") "SUSPENDED" else "ACTIVE",

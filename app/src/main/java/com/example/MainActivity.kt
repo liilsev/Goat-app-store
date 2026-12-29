@@ -5,7 +5,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -15,11 +17,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.auth.isServerConfigured
 import com.example.data.GoatRepository
 import com.example.installer.ApkInstallerManager
 import com.example.notifications.UpdateNotifier
+import com.example.ui.AccountGate
 import com.example.ui.GoatStoreShell
-import com.example.ui.screens.AuthScreen
+import com.example.ui.LinkedAccountCard
 import com.example.ui.theme.GoatStoreTheme
 import com.example.viewmodel.GoatStoreViewModel
 import com.google.firebase.Firebase
@@ -33,46 +37,63 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         initialTabRoute = intent?.getStringExtra(UpdateNotifier.EXTRA_TARGET_TAB)
+        val configured = isServerConfigured(this)
 
         setContent {
             GoatStoreTheme {
-                val context = LocalContext.current
-                var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-
-                DisposableEffect(Unit) {
-                    val listener = FirebaseAuth.AuthStateListener { auth ->
-                        currentUser = auth.currentUser
-                    }
-                    Firebase.auth.addAuthStateListener(listener)
-                    onDispose { Firebase.auth.removeAuthStateListener(listener) }
+                var currentUser by remember {
+                    mutableStateOf(if (configured) Firebase.auth.currentUser else null)
                 }
 
-                if (currentUser == null) {
-                    AuthScreen(
-                        onAuthSuccess = { currentUser = Firebase.auth.currentUser }
-                    )
+                if (configured) {
+                    DisposableEffect(Unit) {
+                        val listener = FirebaseAuth.AuthStateListener { auth ->
+                            currentUser = auth.currentUser
+                        }
+                        Firebase.auth.addAuthStateListener(listener)
+                        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+                    }
+                }
+
+                val user = currentUser
+                if (user == null) {
+                    AccountGate(configured = configured) { account, onSignIn ->
+                        Store(sessionKey = "guest") { vm ->
+                            GoatStoreShell(
+                                viewModel = vm,
+                                initialTabRoute = initialTabRoute,
+                                guestAccount = { LinkedAccountCard(account, onSignIn) }
+                            )
+                        }
+                    }
                 } else {
-                    val uid = currentUser!!.uid
-                    key(uid) {
-                        val vm: GoatStoreViewModel = viewModel(
-                            key = uid,
-                            factory = viewModelFactory {
-                                initializer {
-                                    GoatStoreViewModel(
-                                        appContext = context.applicationContext,
-                                        repository = GoatRepository(context.applicationContext),
-                                        installerManager = ApkInstallerManager(context.applicationContext)
-                                    )
-                                }
-                            }
-                        )
-                        GoatStoreShell(
-                            viewModel = vm,
-                            initialTabRoute = initialTabRoute
-                        )
+                    Store(sessionKey = user.uid) { vm ->
+                        GoatStoreShell(viewModel = vm, initialTabRoute = initialTabRoute)
                     }
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun Store(sessionKey: String, content: @Composable (GoatStoreViewModel) -> Unit) {
+        val context = LocalContext.current.applicationContext
+        key(sessionKey) {
+            val vm: GoatStoreViewModel =
+                viewModel(
+                    key = sessionKey,
+                    factory = viewModelFactory {
+                        initializer {
+                            GoatStoreViewModel(
+                                appContext = context,
+                                repository = GoatRepository(context),
+                                installerManager = ApkInstallerManager(context)
+                            )
+                        }
+                    }
+                )
+            LaunchedEffect(vm) { vm.resumeIfStopped() }
+            content(vm)
         }
     }
 

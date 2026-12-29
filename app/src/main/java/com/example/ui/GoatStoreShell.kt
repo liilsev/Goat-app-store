@@ -68,6 +68,13 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import androidx.compose.material3.TextButton
+import com.google.firebase.auth.auth
+import com.google.firebase.Firebase
+import com.example.ui.screens.AccountCard
+import com.example.data.AccountLink
+import com.example.auth.resendVerification
+import com.example.auth.goatNumber
 import com.example.auth.signOutUser
 import com.example.model.MainTab
 import com.example.model.ManagedApp
@@ -86,6 +93,31 @@ import com.example.ui.theme.GlassRimBright
 import com.example.ui.theme.GlassRimSoft
 import com.example.viewmodel.GoatStoreViewModel
 import kotlinx.coroutines.launch
+
+@Composable
+private fun SessionAccountCard(storeName: String) {
+    val context = LocalContext.current
+    val user = Firebase.auth.currentUser ?: return
+    var message by remember { mutableStateOf("") }
+    val installed = remember { AccountLink.isInstalled(context) }
+    AccountCard(
+        name = user.displayName?.ifBlank { null } ?: storeName,
+        handle = "",
+        number = goatNumber(user.uid),
+        email = user.email.orEmpty(),
+        avatar = null
+    ) {
+        if (installed) {
+            TextButton(onClick = { runCatching { context.startActivity(AccountLink.manageIntent()) } }) {
+                Text("Manage in Goat Account")
+            }
+        }
+        if (!user.isEmailVerified) {
+            TextButton(onClick = { resendVerification { message = it } }) { Text("Resend verification email") }
+        }
+        if (message.isNotBlank()) Text(message)
+    }
+}
 
 private data class TabItem(
     val tab: MainTab,
@@ -106,7 +138,9 @@ private val mainTabs = listOf(
 @Composable
 fun GoatStoreShell(
     viewModel: GoatStoreViewModel,
-    initialTabRoute: String? = null
+    initialTabRoute: String? = null,
+    /** Set when browsing with the Goat Account app's account and no session of our own. */
+    guestAccount: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -137,7 +171,10 @@ fun GoatStoreShell(
     }
 
     val visibleTabs = remember(vaultState.isAdminUser) {
-        if (vaultState.isAdminUser) {
+        if (guestAccount != null) {
+            mainTabs.filter { it.tab == MainTab.STORE || it.tab == MainTab.DASHBOARD }
+                .map { if (it.tab == MainTab.DASHBOARD) it.copy(labelRes = R.string.tab_account) else it }
+        } else if (vaultState.isAdminUser) {
             mainTabs.filter { it.tab != MainTab.PUBLISH }
         } else {
             mainTabs.filter {
@@ -241,7 +278,9 @@ fun GoatStoreShell(
                                         },
                                         onInstallClick = { viewModel.startDownloadAndInstall(it) },
                                         onOpenAdmin = { currentTab = MainTab.ADMIN },
-                                        onOpenPublish = { currentTab = MainTab.PUBLISH }
+                                        onOpenPublish = {
+                                            currentTab = if (guestAccount != null) MainTab.DASHBOARD else MainTab.PUBLISH
+                                        }
                                     )
 
                                     MainTab.DOWNLOADS -> DownloadsScreen(
@@ -289,7 +328,10 @@ fun GoatStoreShell(
                                         onMessage = { msg -> snackbarHostState.tryShow(scope, msg) }
                                     )
 
-                                    MainTab.DASHBOARD -> DashboardScreen(
+                                    MainTab.DASHBOARD -> if (guestAccount != null) {
+                                        Box(Modifier.padding(16.dp)) { guestAccount() }
+                                    } else DashboardScreen(
+                                        accountCard = { SessionAccountCard(profile?.displayName.orEmpty()) },
                                         appsState = appsState,
                                         downloadsState = downloadsState,
                                         installedMap = installedMap,

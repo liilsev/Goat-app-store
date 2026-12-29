@@ -16,4 +16,5 @@
     <string name="sign_in_google">Sign in with Google</string>
     <string name="auth_headline">Your Private Release Hub</string>
     <string name="auth_subtitle">Discover apps, receive instant update alerts, and install verified releases seamlessly.</string>
+    <string name="tab_account">Account</string>
 </resources>

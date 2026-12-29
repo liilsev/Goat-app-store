@@ -34,7 +34,7 @@ class GoatUpdateJobService : JobService() {
                 val db = FirebaseFirestore.getInstance(
                     applicationContext.getString(R.string.firestore_database_id)
                 )
-                val userDoc = db.collection("users").document(uid).get().await()
+                val userDoc = db.collection("store_users").document(uid).get().await()
                 val notifyReleases = userDoc.getBoolean("notifyReleases") ?: true
                 val snapshot = db.collection("apps")
                     .whereEqualTo("visibility", "STORE")

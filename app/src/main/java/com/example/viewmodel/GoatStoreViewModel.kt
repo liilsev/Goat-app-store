@@ -107,7 +107,17 @@ class GoatStoreViewModel(
         bootstrapSession()
     }
 
+    /** Not signed in inside the store: browsing and installing only. */
+    val isGuest: Boolean get() = repository.currentUserId().isBlank()
+
     private fun bootstrapSession() {
+        if (isGuest) {
+            _vaultState.value = AdminVaultState(loading = false)
+            _myPublishedAppsState.value = UiState.Success(emptyList())
+            _downloadsState.value = UiState.Success(emptyList())
+            userStreamsJob = viewModelScope.launch { collectApps(isAdmin = false) }
+            return
+        }
         viewModelScope.launch {
             val adminRes = repository.checkIsAdmin()
             val admin = adminRes.getOrDefault(false)
@@ -133,6 +143,11 @@ class GoatStoreViewModel(
                 )
             }
         }
+    }
+
+    /** Signing out stops the streams; the same account signing back in reuses this view model. */
+    fun resumeIfStopped() {
+        if (userStreamsJob?.isCancelled == true) bootstrapSession()
     }
 
     private fun flushPendingCrash() {
@@ -172,18 +187,7 @@ class GoatStoreViewModel(
                         }
                     }
             }
-            launch {
-                repository.observeApps(includeAdminOnly = isAdmin)
-                    .map<List<ManagedApp>, UiState<List<ManagedApp>>> { UiState.Success(it) }
-                    .catch { error -> emit(unwrapToError(error, "Unable to load store catalog.")) }
-                    .collect { state ->
-                        _appsState.value = state
-                        if (state is UiState.Success) {
-                            refreshInstalledStates(state.data)
-                            checkForNewUpdateAlerts(state.data)
-                        }
-                    }
-            }
+            launch { collectApps(isAdmin) }
             launch {
                 repository.observeMyPublishedApps()
                     .map<List<ManagedApp>, UiState<List<ManagedApp>>> { UiState.Success(it) }
@@ -214,6 +218,19 @@ class GoatStoreViewModel(
                 _analyticsState.value = UiState.Success(emptyList())
             }
         }
+    }
+
+    private suspend fun collectApps(isAdmin: Boolean) {
+        repository.observeApps(includeAdminOnly = isAdmin)
+            .map<List<ManagedApp>, UiState<List<ManagedApp>>> { UiState.Success(it) }
+            .catch { error -> emit(unwrapToError(error, "Unable to load store catalog.")) }
+            .collect { state ->
+                _appsState.value = state
+                if (state is UiState.Success) {
+                    refreshInstalledStates(state.data)
+                    checkForNewUpdateAlerts(state.data)
+                }
+            }
     }
 
     private fun startAdminStreams() {
@@ -299,7 +316,12 @@ class GoatStoreViewModel(
             return
         }
         if (!installerManager.canRequestInstalls()) {
-            _messages.tryEmit("Enable 'Install unknown apps' in Dashboard first.")
+            if (isGuest) {
+                _messages.tryEmit("Allow installs from Goat Store, then tap install again.")
+                openUnknownSourcesSettings()
+            } else {
+                _messages.tryEmit("Enable 'Install unknown apps' in Dashboard first.")
+            }
             return
         }
         if (activeDownloadJobs.containsKey(app.id)) {
@@ -307,13 +329,18 @@ class GoatStoreViewModel(
             return
         }
         val job = viewModelScope.launch {
-            val createRes = repository.createDownloadRecord(app, DownloadStatus.DOWNLOADING)
-            val dlId = createRes.getOrElse {
-                _messages.tryEmit("Could not start download: ${it.localizedMessage ?: "error"}")
-                return@launch
+            var dlId = ""
+            if (isGuest) {
+                _messages.tryEmit("Downloading ${app.name}…")
+            } else {
+                dlId = repository.createDownloadRecord(app, DownloadStatus.DOWNLOADING).getOrElse {
+                    _messages.tryEmit("Could not start download: ${it.localizedMessage ?: "error"}")
+                    activeDownloadJobs.remove(app.id)
+                    return@launch
+                }
+                repository.recordAnalyticsEvent("DOWNLOAD_STARTED", app.id, app.channel)
+                repository.incrementAppDownloadCount(app.id)
             }
-            repository.recordAnalyticsEvent("DOWNLOAD_STARTED", app.id, app.channel)
-            repository.incrementAppDownloadCount(app.id)
 
             var lastReportedPct = -10
             val res = installerManager.downloadAndInstallApk(
