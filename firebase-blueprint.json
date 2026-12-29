@@ -1,0 +1,278 @@
+{
+  "entities": {
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Explicit RBAC document granting admin privileges to a verified user UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "description": "Optional email label of the admin user." },
+        "grantedBy": { "type": "string", "description": "UID of the admin who granted access." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()." }
+      },
+      "required": ["grantedBy", "createdAt"]
+    },
+    "AdminVault": {
+      "title": "AdminVault",
+      "description": "Salted PBKDF2-HMAC-SHA256 hash locking the in-app Admin Console.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "description": "UID of the admin who initialized the vault." },
+        "saltBase64": { "type": "string", "description": "Base64-encoded random salt bytes." },
+        "hashBase64": { "type": "string", "description": "Base64-encoded PBKDF2-HMAC-SHA256 hash." },
+        "iterations": { "type": "integer", "description": "PBKDF2 iteration count." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()." }
+      },
+      "required": ["ownerUid", "saltBase64", "hashBase64", "iterations", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User account profile, updater preferences, notification toggles, and presence timestamp.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Matches request.auth.uid." },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "deviceModel": { "type": "string" },
+        "accountStatus": { "type": "string", "enum": ["ACTIVE", "SUSPENDED"] },
+        "autoDownload": { "type": "boolean" },
+        "autoInstall": { "type": "boolean" },
+        "wifiOnly": { "type": "boolean" },
+        "notifyReleases": { "type": "boolean" },
+        "notifyInstalls": { "type": "boolean" },
+        "notifyCrashes": { "type": "boolean" },
+        "checkIntervalMinutes": { "type": "integer" },
+        "installedCount": { "type": "integer" },
+        "lastActiveAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "accountStatus",
+        "autoDownload",
+        "autoInstall",
+        "wifiOnly",
+        "notifyReleases",
+        "notifyInstalls",
+        "notifyCrashes",
+        "checkIntervalMinutes",
+        "installedCount",
+        "lastActiveAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DownloadRecord": {
+      "title": "DownloadRecord",
+      "description": "Per-user download and installation job record.",
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string" },
+        "appName": { "type": "string" },
+        "packageName": { "type": "string" },
+        "versionName": { "type": "string" },
+        "versionCode": { "type": "integer" },
+        "status": {
+          "type": "string",
+          "enum": ["QUEUED", "DOWNLOADING", "VERIFYING", "INSTALLING", "INSTALLED", "FAILED", "CANCELLED"]
+        },
+        "progressPercent": { "type": "integer" },
+        "bytesDownloaded": { "type": "integer" },
+        "totalBytes": { "type": "integer" },
+        "errorMessage": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "appId",
+        "appName",
+        "packageName",
+        "versionName",
+        "versionCode",
+        "status",
+        "progressPercent",
+        "bytesDownloaded",
+        "totalBytes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ManagedApp": {
+      "title": "ManagedApp",
+      "description": "Application managed inside Goat Store with version control and rollout metadata.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "publisherName": { "type": "string", "description": "Optional display name of the app publisher." },
+        "visibility": { "type": "string", "enum": ["STORE", "ADMIN_ONLY", "PENDING_REVIEW", "REJECTED"] },
+        "name": { "type": "string" },
+        "packageName": { "type": "string" },
+        "category": { "type": "string", "enum": ["UTILITIES", "PRODUCTIVITY", "MEDIA", "DEVTOOLS", "SYSTEM", "SECURITY"] },
+        "channel": { "type": "string", "enum": ["STABLE", "BETA", "INTERNAL"] },
+        "description": { "type": "string" },
+        "latestVersionName": { "type": "string" },
+        "latestVersionCode": { "type": "integer" },
+        "minSdk": { "type": "integer" },
+        "sizeBytes": { "type": "integer" },
+        "downloadCount": { "type": "integer" },
+        "activeUsersCount": { "type": "integer" },
+        "crashCount": { "type": "integer" },
+        "releaseNotes": { "type": "string" },
+        "apkUrl": { "type": "string" },
+        "iconUrl": { "type": "string", "description": "Optional HTTPS app icon URL." },
+        "sha256": { "type": "string" },
+        "accentHex": { "type": "string" },
+        "iconSymbol": { "type": "string" },
+        "forceUpdate": { "type": "boolean" },
+        "reviewNote": { "type": "string", "description": "Optional admin feedback when a submission is rejected." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "ownerUid",
+        "visibility",
+        "name",
+        "packageName",
+        "category",
+        "channel",
+        "description",
+        "latestVersionName",
+        "latestVersionCode",
+        "minSdk",
+        "sizeBytes",
+        "downloadCount",
+        "activeUsersCount",
+        "crashCount",
+        "releaseNotes",
+        "accentHex",
+        "iconSymbol",
+        "forceUpdate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppRelease": {
+      "title": "AppRelease",
+      "description": "Immutable version history snapshot for a managed app.",
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["STORE", "ADMIN_ONLY", "PENDING_REVIEW", "REJECTED"] },
+        "versionName": { "type": "string" },
+        "versionCode": { "type": "integer" },
+        "channel": { "type": "string", "enum": ["STABLE", "BETA", "INTERNAL"] },
+        "releaseNotes": { "type": "string" },
+        "apkUrl": { "type": "string" },
+        "sha256": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "publishedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "appId",
+        "visibility",
+        "versionName",
+        "versionCode",
+        "channel",
+        "releaseNotes",
+        "sizeBytes",
+        "publishedBy",
+        "createdAt"
+      ]
+    },
+    "CrashReport": {
+      "title": "CrashReport",
+      "description": "Device crash report or runtime error log submitted for admin review.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "appId": { "type": "string" },
+        "appName": { "type": "string" },
+        "packageName": { "type": "string" },
+        "versionName": { "type": "string" },
+        "versionCode": { "type": "integer" },
+        "severity": { "type": "string", "enum": ["FATAL", "ERROR", "WARNING"] },
+        "status": { "type": "string", "enum": ["OPEN", "INVESTIGATING", "RESOLVED"] },
+        "title": { "type": "string" },
+        "stackTrace": { "type": "string" },
+        "deviceModel": { "type": "string" },
+        "androidVersion": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "userEmail",
+        "appId",
+        "appName",
+        "packageName",
+        "versionName",
+        "versionCode",
+        "severity",
+        "status",
+        "title",
+        "stackTrace",
+        "deviceModel",
+        "androidVersion",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Append-only telemetry event for active users, downloads, installs, and update alerts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "appId": { "type": "string" },
+        "eventType": {
+          "type": "string",
+          "enum": ["SESSION_ACTIVE", "DOWNLOAD_STARTED", "INSTALL_SUCCEEDED", "INSTALL_FAILED", "UPDATE_NOTIFIED"]
+        },
+        "channel": { "type": "string" },
+        "dayKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "appId", "eventType", "channel", "dayKey", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "AdminGrant" },
+      "description": "Admin role grants keyed by user UID."
+    },
+    "/admin_vault/{vaultId}": {
+      "schema": { "$ref": "AdminVault" },
+      "description": "Single config doc storing salted PBKDF2 hash for Admin Console vault lock."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Private user profiles, preferences, and presence."
+    },
+    "/users/{userId}/downloads/{downloadId}": {
+      "schema": { "$ref": "DownloadRecord" },
+      "description": "Per-user download and installation queue/history."
+    },
+    "/apps/{appId}": {
+      "schema": { "$ref": "ManagedApp" },
+      "description": "Goat Store managed application catalog."
+    },
+    "/apps/{appId}/releases/{releaseId}": {
+      "schema": { "$ref": "AppRelease" },
+      "description": "Version control release history for each app."
+    },
+    "/crash_reports/{reportId}": {
+      "schema": { "$ref": "CrashReport" },
+      "description": "Crash reports and error logs."
+    },
+    "/analytics_events/{eventId}": {
+      "schema": { "$ref": "AnalyticsEvent" },
+      "description": "Telemetry events for active-user and install analytics."
+    }
+  }
+}

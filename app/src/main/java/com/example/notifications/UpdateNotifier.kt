@@ -1,0 +1,173 @@
+package com.example.notifications
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.example.MainActivity
+import com.example.R
+
+object UpdateNotifier {
+    const val CHANNEL_UPDATES = "goat_updates"
+    const val CHANNEL_INSTALLS = "goat_installs"
+    const val CHANNEL_CRASHES = "goat_crashes"
+    const val EXTRA_TARGET_TAB = "extra_target_tab"
+    const val EXTRA_APP_ID = "extra_app_id"
+
+    fun ensureChannels(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+
+        val updates = NotificationChannel(
+            CHANNEL_UPDATES,
+            context.getString(R.string.notif_channel_updates_name),
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = context.getString(R.string.notif_channel_updates_desc)
+        }
+
+        val installs = NotificationChannel(
+            CHANNEL_INSTALLS,
+            context.getString(R.string.notif_channel_installs_name),
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = context.getString(R.string.notif_channel_installs_desc)
+        }
+
+        val crashes = NotificationChannel(
+            CHANNEL_CRASHES,
+            context.getString(R.string.notif_channel_crashes_name),
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = context.getString(R.string.notif_channel_crashes_desc)
+        }
+
+        manager.createNotificationChannels(listOf(updates, installs, crashes))
+    }
+
+    fun hasNotificationPermission(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
+        }
+    }
+
+    fun notifyNewUpdate(
+        context: Context,
+        appId: String,
+        appName: String,
+        versionName: String,
+        releaseNotes: String
+    ) {
+        if (!hasNotificationPermission(context)) return
+        ensureChannels(context)
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_TARGET_TAB, "store")
+            putExtra(EXTRA_APP_ID, appId)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            appId.hashCode(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_UPDATES)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("$appName v$versionName available")
+            .setContentText(releaseNotes.ifBlank { "Tap to inspect release notes and update." })
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .bigText(releaseNotes.ifBlank { "A new version of $appName is ready to install via Goat Store." })
+            )
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(appId.hashCode(), notification)
+        } catch (_: SecurityException) {
+            // Permission revoked between check and notify
+        }
+    }
+
+    fun notifyInstallResult(
+        context: Context,
+        title: String,
+        message: String,
+        notifId: Int = 9100
+    ) {
+        if (!hasNotificationPermission(context)) return
+        ensureChannels(context)
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_TARGET_TAB, "dashboard")
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            notifId,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_INSTALLS)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(notifId, notification)
+        } catch (_: SecurityException) {
+            // Ignored
+        }
+    }
+
+    fun notifyCrashAlert(
+        context: Context,
+        title: String,
+        detail: String
+    ) {
+        if (!hasNotificationPermission(context)) return
+        ensureChannels(context)
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_TARGET_TAB, "analytics")
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            9200,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_CRASHES)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(detail)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(9200, notification)
+        } catch (_: SecurityException) {
+            // Ignored
+        }
+    }
+}

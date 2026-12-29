@@ -1,0 +1,6 @@
+{
+  "name": "Goat Store",
+  "description": "Private app store and release hub for managing app updates, version control, active-user analytics, crash reports, background installs, and admin controls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

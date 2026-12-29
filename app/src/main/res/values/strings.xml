@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Goat Store</string>
+    <string name="device_admin_description">Enables Goat Store silent background app updates when provisioned as Device Owner on managed Android devices.</string>
+    <string name="notif_channel_updates_name">App Updates</string>
+    <string name="notif_channel_updates_desc">Alerts when new app versions or releases are published in Goat Store.</string>
+    <string name="notif_channel_installs_name">Background Installs</string>
+    <string name="notif_channel_installs_desc">Download and installation progress and completion alerts.</string>
+    <string name="notif_channel_crashes_name">Crash Alerts</string>
+    <string name="notif_channel_crashes_desc">High-priority crash and error log notifications.</string>
+    <string name="tab_store">Store</string>
+    <string name="tab_downloads">Downloads</string>
+    <string name="tab_publish">Publish</string>
+    <string name="tab_dashboard">Dashboard</string>
+    <string name="tab_analytics">Analytics</string>
+    <string name="tab_admin">Admin</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="auth_headline">Your Private Release Hub</string>
+    <string name="auth_subtitle">Discover apps, receive instant update alerts, and install verified releases seamlessly.</string>
+</resources>
