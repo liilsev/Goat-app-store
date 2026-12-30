@@ -71,6 +71,7 @@ fun AppDetailSheet(
     onApproveApp: (() -> Unit)? = null,
     onRejectApp: ((String) -> Unit)? = null,
     onOpen: () -> Unit = {},
+    onSetBanned: (Boolean) -> Unit = {},
     progress: Int? = null,
     canReport: Boolean = true
 ) {
@@ -141,6 +142,13 @@ fun AppDetailSheet(
                         } else if (app.visibility == "REJECTED") {
                             StatusPill(
                                 text = "Rejected",
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
+                        if (app.visibility == "BANNED") {
+                            StatusPill(
+                                text = "Banned",
                                 containerColor = MaterialTheme.colorScheme.errorContainer,
                                 contentColor = MaterialTheme.colorScheme.onErrorContainer
                             )
@@ -425,6 +433,12 @@ fun AppDetailSheet(
                     Icon(Icons.Rounded.BugReport, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Report Error")
+                }
+                if (isAdmin) {
+                    val banned = app.visibility == "BANNED"
+                    TextButton(onClick = { onSetBanned(!banned) }) {
+                        Text(if (banned) "Unban" else "Ban App", color = MaterialTheme.colorScheme.error)
+                    }
                 }
                 if (canManage) {
                     TextButton(onClick = onDeleteApp) {

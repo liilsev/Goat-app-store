@@ -881,6 +881,39 @@ class GoatRepository(private val db: FirebaseFirestore) {
         }
     }
 
+    /** Admin only. A banned app is hidden and its publisher can't touch it. */
+    suspend fun setAppBanned(appId: String, banned: Boolean): Result<Unit> = runCatching {
+        val visibility = if (banned) "BANNED" else "PENDING_REVIEW"
+        val ref = db.collection("apps").document(appId)
+        ref.update(
+            mapOf("visibility" to visibility, "reviewNote" to "", "updatedAt" to FieldValue.serverTimestamp()),
+        ).await()
+        ref.collection("releases").get().await().documents.forEach {
+            it.reference.update("visibility", visibility).await()
+        }
+    }
+
+    private suspend fun appIdsOwnedBy(uid: String): List<String> =
+        db.collection("apps").whereEqualTo("ownerUid", uid).get().await().documents.map { it.id }
+
+    /** Admin only. Banning also takes down everything the person published. */
+    suspend fun setUserBanned(uid: String, banned: Boolean): Result<Unit> = runCatching {
+        setUserAccountStatus(uid, if (banned) "SUSPENDED" else "ACTIVE").getOrThrow()
+        if (banned) appIdsOwnedBy(uid).forEach { setAppBanned(it, true).getOrThrow() }
+    }
+
+    /**
+     * Admin only. Deletes the person's apps, publisher access and store record. A banned
+     * person's record is kept, otherwise signing in again would lift the ban.
+     */
+    suspend fun removeUser(uid: String): Result<Unit> = runCatching {
+        appIdsOwnedBy(uid).forEach { deleteApp(it).getOrThrow() }
+        db.collection("publishers").document(uid).delete().await()
+        val record = db.collection("store_users").document(uid)
+        if (record.get().await().getString("accountStatus") != "SUSPENDED") record.delete().await()
+        Unit
+    }
+
     suspend fun deleteApp(appId: String): Result<Unit> {
         val path = "apps/$appId"
         return try {

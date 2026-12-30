@@ -794,9 +794,30 @@ class GoatStoreViewModel(
     }
 
     fun setUserSuspended(targetUid: String, suspend: Boolean) {
+        if (!isAdminFlag.value) return
         viewModelScope.launch {
-            repository.setUserAccountStatus(targetUid, if (suspend) "SUSPENDED" else "ACTIVE")
-                .onSuccess { _messages.tryEmit(if (suspend) "User suspended." else "User restored.") }
+            repository.setUserBanned(targetUid, suspend)
+                .onSuccess { _messages.tryEmit(if (suspend) "User banned and their apps hidden." else "User unbanned.") }
+                .onFailure { _messages.tryEmit(it.localizedMessage ?: "Action failed.") }
+        }
+    }
+
+    fun removeUser(targetUid: String) {
+        if (!isAdminFlag.value) return
+        viewModelScope.launch {
+            repository.removeUser(targetUid)
+                .onSuccess { _messages.tryEmit("User and their apps removed.") }
+                .onFailure { _messages.tryEmit(it.localizedMessage ?: "Could not remove the user.") }
+        }
+    }
+
+    fun setAppBanned(app: ManagedApp, banned: Boolean) {
+        if (!isAdminFlag.value) return
+        viewModelScope.launch {
+            repository.setAppBanned(app.id, banned)
+                .onSuccess {
+                    _messages.tryEmit(if (banned) "Banned ${app.name}." else "Unbanned ${app.name}. Approve it to put it back.")
+                }
                 .onFailure { _messages.tryEmit(it.localizedMessage ?: "Action failed.") }
         }
     }

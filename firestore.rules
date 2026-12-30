@@ -52,6 +52,11 @@ service cloud.firestore {
              get(/databases/$(database)/documents/apps/$(appId)).data.ownerUid == request.auth.uid;
     }
 
+    // An app the admin banned is frozen: its publisher can't change or remove it.
+    function isNotBanned(appId) {
+      return get(/databases/$(database)/documents/apps/$(appId)).data.visibility != 'BANNED';
+    }
+
     // --- Entity Validation Helpers ---
     function isValidAdminGrant(data) {
       return data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
@@ -98,7 +103,7 @@ service cloud.firestore {
     function isValidManagedApp(data) {
       return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
              (!('publisherName' in data) || (data.publisherName is string && data.publisherName.size() <= 80)) &&
-             data.visibility in ['STORE', 'ADMIN_ONLY', 'PENDING_REVIEW', 'REJECTED'] &&
+             data.visibility in ['STORE', 'ADMIN_ONLY', 'PENDING_REVIEW', 'REJECTED', 'BANNED'] &&
              data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
              data.packageName is string && data.packageName.size() >= 3 && data.packageName.size() <= 150 &&
              data.packageName.matches('^[a-zA-Z0-9._\\-]+$') &&
@@ -124,7 +129,7 @@ service cloud.firestore {
 
     function isValidAppRelease(data) {
       return data.appId is string && data.appId.size() >= 1 && data.appId.size() <= 128 &&
-             data.visibility in ['STORE', 'ADMIN_ONLY', 'PENDING_REVIEW', 'REJECTED'] &&
+             data.visibility in ['STORE', 'ADMIN_ONLY', 'PENDING_REVIEW', 'REJECTED', 'BANNED'] &&
              data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 40 &&
              data.versionCode is int && data.versionCode >= 1 && data.versionCode <= 2147483647 &&
              data.channel in ['STABLE', 'BETA', 'INTERNAL'] &&
@@ -614,9 +619,9 @@ service cloud.firestore {
       allow create, update: if shotId in ['0', '1', '2', '3', '4'] &&
                               incoming().keys().hasOnly(['data']) &&
                               incoming().data is bytes && incoming().data.size() < 400000 &&
-                              (isAdmin() || (isPublisher() && isAppOwner(appId) &&
+                              (isAdmin() || (isActiveUser() && isPublisher() && isAppOwner(appId) && isNotBanned(appId) &&
                                get(/databases/$(database)/documents/apps/$(appId)).data.visibility != 'STORE'));
-      allow delete: if isAdmin() || isAppOwner(appId);
+      allow delete: if isAdmin() || (isActiveUser() && isAppOwner(appId) && isNotBanned(appId));
     }
 
     match /apps/{appId} {
@@ -674,6 +679,7 @@ service cloud.firestore {
                          (
                            isActiveUser() && isPublisher() &&
                            existing().ownerUid == request.auth.uid &&
+                           existing().visibility != 'BANNED' &&
                            incoming().visibility == 'PENDING_REVIEW' &&
                            incoming().forceUpdate == existing().forceUpdate &&
                            incoming().downloadCount == existing().downloadCount &&
@@ -692,7 +698,8 @@ service cloud.firestore {
                            incoming().diff(existing()).affectedKeys().hasOnly(['downloadCount', 'updatedAt'])
                          )
                        );
-      allow delete: if isValidId(appId) && (isAdmin() || (isActiveUser() && isPublisher() && existing().ownerUid == request.auth.uid));
+      allow delete: if isValidId(appId) && (isAdmin() || (isActiveUser() && isPublisher() && existing().ownerUid == request.auth.uid &&
+                          existing().visibility != 'BANNED'));
 
       // --- /apps/{appId}/releases/{releaseId} ---
       match /releases/{releaseId} {
@@ -717,7 +724,7 @@ service cloud.firestore {
                            isAdmin() ||
                            (
                              isActiveUser() && isPublisher() &&
-                             isAppOwner(appId) &&
+                             isAppOwner(appId) && isNotBanned(appId) &&
                              incoming().visibility == 'PENDING_REVIEW'
                            )
                          );
@@ -734,12 +741,12 @@ service cloud.firestore {
                            ) ||
                            (
                              isActiveUser() && isPublisher() &&
-                             isAppOwner(appId) &&
+                             isAppOwner(appId) && isNotBanned(appId) &&
                              incoming().visibility == 'PENDING_REVIEW' &&
                              incoming().diff(existing()).affectedKeys().hasOnly(['visibility', 'channel', 'releaseNotes', 'apkUrl', 'sha256'])
                            )
                          );
-        allow delete: if isValidId(appId) && isValidId(releaseId) && (isAdmin() || (isActiveUser() && isPublisher() && isAppOwner(appId)));
+        allow delete: if isValidId(appId) && isValidId(releaseId) && (isAdmin() || (isActiveUser() && isPublisher() && isAppOwner(appId) && isNotBanned(appId)));
       }
     }
 

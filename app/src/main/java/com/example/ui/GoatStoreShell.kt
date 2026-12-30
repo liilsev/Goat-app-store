@@ -246,6 +246,29 @@ fun GoatStoreShell(
         }
     }
 
+    // Banned people get this instead of the store. The admin can't ban themselves.
+    if (profile?.accountStatus == "SUSPENDED" && !vaultState.isAdminUser) {
+        ClearGlassBackdrop {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(32.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("Your account is banned", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                TextButton(
+                    onClick = {
+                        signOutUser(
+                            credentialManager = credentialManager,
+                            scope = scope,
+                            onBeforeSignOut = { viewModel.cancelAllListeners() }
+                        )
+                    }
+                ) { Text("Sign out") }
+            }
+        }
+        return
+    }
+
     ClearGlassBackdrop {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val useRail = maxWidth >= 600.dp
@@ -499,6 +522,8 @@ fun GoatStoreShell(
                                             onDeleteCrashReport = { viewModel.deleteCrashReport(it) },
                                             onApproveApp = { viewModel.approveApp(it) },
                                             onRejectApp = { app, reason -> viewModel.rejectApp(app, reason) },
+                                            myUid = currentUid,
+                                            onRemoveUser = { viewModel.removeUser(it) },
                                             publisherRequests = {
                                                 PublisherRequests(publishers) { uid, ok -> viewModel.setPublisher(uid, ok) }
                                             },
@@ -540,7 +565,13 @@ fun GoatStoreShell(
             installed = installedMap[activeDetail.packageName],
             releasesState = releasesState,
             isAdmin = vaultState.isAdminUser,
-            canManage = vaultState.isAdminUser || (currentUid.isNotBlank() && activeDetail.ownerUid == currentUid),
+            canManage = vaultState.isAdminUser ||
+                (canPublish && currentUid.isNotBlank() && activeDetail.ownerUid == currentUid &&
+                    activeDetail.visibility != "BANNED"),
+            onSetBanned = { banned ->
+                viewModel.setAppBanned(activeDetail, banned)
+                detailApp = null
+            },
             onDismiss = {
                 detailApp = null
                 viewModel.clearSelectedReleases()

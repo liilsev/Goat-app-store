@@ -115,7 +115,9 @@ fun AdminScreen(
     onApproveApp: (ManagedApp) -> Unit = {},
     onRejectApp: (ManagedApp, String) -> Unit = { _, _ -> },
     onMessage: (String) -> Unit,
-    publisherRequests: @Composable () -> Unit = {}
+    publisherRequests: @Composable () -> Unit = {},
+    myUid: String = "",
+    onRemoveUser: (String) -> Unit = {}
 ) {
     val previewBanner = if (LocalInspectionMode.current) {
         painterResource(R.drawable.img_admin_vault_banner)
@@ -177,10 +179,31 @@ fun AdminScreen(
     var rejectReason by remember { mutableStateOf("") }
     val apps = (appsState as? UiState.Success)?.data ?: emptyList()
     val pendingReviewApps = remember(apps) { apps.filter { it.visibility == "PENDING_REVIEW" } }
-    val rejectedApps = remember(apps) { apps.filter { it.visibility == "REJECTED" } }
+    val rejectedApps = remember(apps) { apps.filter { it.visibility == "REJECTED" || it.visibility == "BANNED" } }
     val crashes = (crashesState as? UiState.Success)?.data ?: emptyList()
     val events = (analyticsState as? UiState.Success)?.data ?: emptyList()
     val adminUidSet = remember(adminGrants) { adminGrants.map { it.id }.toSet() }
+
+    var banTarget by remember { mutableStateOf<UserProfile?>(null) }
+    var removeTarget by remember { mutableStateOf<UserProfile?>(null) }
+    banTarget?.let { user ->
+        ConfirmAdminAction(
+            title = "Ban ${user.displayName.ifBlank { user.email }}?",
+            text = "They are locked out of the store and their apps are banned.",
+            action = "Ban",
+            onConfirm = { onSetUserSuspended(user.userId.ifBlank { user.id }, true) },
+            onDismiss = { banTarget = null },
+        )
+    }
+    removeTarget?.let { user ->
+        ConfirmAdminAction(
+            title = "Remove ${user.displayName.ifBlank { user.email }}?",
+            text = "Their apps and publisher access are deleted. This can't be undone.",
+            action = "Remove",
+            onConfirm = { onRemoveUser(user.userId.ifBlank { user.id }) },
+            onDismiss = { removeTarget = null },
+        )
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -405,7 +428,7 @@ fun AdminScreen(
                     item {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Previously Rejected (${rejectedApps.size})",
+                            text = "Rejected and banned (${rejectedApps.size})",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onBackground
                         )
@@ -437,8 +460,11 @@ fun AdminScreen(
                                         )
                                     }
                                 }
-                                TextButton(onClick = { onApproveApp(app) }) {
-                                    Text("Approve")
+                                // A banned app has to be unbanned (from its page) before approval.
+                                if (app.visibility == "BANNED") {
+                                    Text("Banned", color = MaterialTheme.colorScheme.error)
+                                } else {
+                                    TextButton(onClick = { onApproveApp(app) }) { Text("Approve") }
                                 }
                             }
                         }
@@ -491,7 +517,7 @@ fun AdminScreen(
                                     )
                                 }
                                 StatusPill(
-                                    text = if (isSuspended) "Suspended" else if (isGrantedAdmin) "Admin" else "User",
+                                    text = if (isSuspended) "Banned" else if (isGrantedAdmin) "Admin" else "User",
                                     containerColor = when {
                                         isSuspended -> MaterialTheme.colorScheme.errorContainer
                                         isGrantedAdmin -> MaterialTheme.colorScheme.tertiaryContainer
@@ -515,7 +541,10 @@ fun AdminScreen(
                                     Text(if (isGrantedAdmin) "Revoke Admin" else "Make Admin")
                                 }
                                 TextButton(
-                                    onClick = { onSetUserSuspended(uid, !isSuspended) }
+                                    onClick = {
+                                        if (isSuspended) onSetUserSuspended(uid, false) else banTarget = user
+                                    },
+                                    enabled = uid != myUid
                                 ) {
                                     Icon(
                                         if (isSuspended) Icons.Rounded.CheckCircle else Icons.Rounded.Block,
@@ -525,9 +554,14 @@ fun AdminScreen(
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        if (isSuspended) "Restore" else "Suspend",
+                                        if (isSuspended) "Unban" else "Ban",
                                         color = if (isSuspended) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                                     )
+                                }
+                            }
+                            if (uid != myUid) {
+                                TextButton(onClick = { removeTarget = user }) {
+                                    Text("Remove user and their apps", color = MaterialTheme.colorScheme.error)
                                 }
                             }
                         }
@@ -796,4 +830,17 @@ private fun AdminVaultGate(
             }
         }
     }
+}
+
+@Composable
+private fun ConfirmAdminAction(title: String, text: String, action: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(); onDismiss() }) { Text(action, color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

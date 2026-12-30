@@ -224,6 +224,11 @@ fun PublisherStudioScreen(
                         MaterialTheme.colorScheme.errorContainer,
                         MaterialTheme.colorScheme.onErrorContainer
                     )
+                    "BANNED" -> Triple(
+                        "Banned",
+                        MaterialTheme.colorScheme.errorContainer,
+                        MaterialTheme.colorScheme.onErrorContainer
+                    )
                     "ADMIN_ONLY" -> Triple(
                         "Draft",
                         MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -290,7 +295,7 @@ fun PublisherStudioScreen(
                                     preselectedApp = app
                                     scope.launch { listState.animateScrollToItem(2) }
                                 },
-                                enabled = !isSuspended
+                                enabled = !isSuspended && app.visibility != "BANNED"
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Edit,
@@ -300,7 +305,7 @@ fun PublisherStudioScreen(
                             }
                             IconButton(
                                 onClick = { pendingDeleteApp = app },
-                                enabled = !isSuspended
+                                enabled = !isSuspended && app.visibility != "BANNED"
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Delete,
