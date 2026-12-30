@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,6 +56,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -91,12 +95,15 @@ fun StoreScreen(
         installed != null && app.latestVersionCode > installed.versionCode && app.apkUrl.isNotBlank()
     }
 
-    LazyColumn(
+    // Two cards side by side on a phone, more on wider screens.
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(150.dp),
         modifier = Modifier.fillMaxSize(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -116,7 +123,7 @@ fun StoreScreen(
             }
         }
 
-        item {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
@@ -141,7 +148,7 @@ fun StoreScreen(
         }
 
         if (updates.isNotEmpty()) {
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 GlassCard(Modifier.fillMaxWidth(), backgroundColor = MaterialTheme.colorScheme.tertiaryContainer) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -158,7 +165,7 @@ fun StoreScreen(
 
         val categories = AppCategory.entries.filter { entry -> apps.any { it.category == entry.name } }
         if (categories.size > 1) {
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(listOf("ALL" to "All") + categories.map { it.name to it.label }) { (key, label) ->
                         FilterChip(
@@ -176,13 +183,13 @@ fun StoreScreen(
         }
 
         when (appsState) {
-            UiState.Loading -> item {
+            UiState.Loading -> item(span = { GridItemSpan(maxLineSpan) }) {
                 Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
             }
 
-            is UiState.Error -> item {
+            is UiState.Error -> item(span = { GridItemSpan(maxLineSpan) }) {
                 EmptyArtworkCard(
                     title = "Catalog unavailable",
                     message = appsState.message,
@@ -198,7 +205,7 @@ fun StoreScreen(
                             app.packageName.contains(query, true) || app.description.contains(query, true))
                 }
                 if (shown.isEmpty()) {
-                    item {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
                         EmptyArtworkCard(
                             title = if (apps.isEmpty()) "No apps yet" else "Nothing found",
                             message = if (apps.isEmpty()) "Published apps show up here." else "Try another search or category.",
@@ -244,53 +251,54 @@ private fun StoreAppCard(
             .clickable(onClick = onClick)
             .testTag("app_card_${app.packageName}")
     ) {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AppMonogramAvatar(appName = app.name, accentHex = app.accentHex, size = 56.dp, iconUrl = app.iconUrl)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        app.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    val details = listOfNotNull(
-                        app.publisherName.ifBlank { null },
-                        "v${app.latestVersionName}",
-                        formatBytes(app.sizeBytes).takeIf { app.sizeBytes > 0 },
-                        "yours".takeIf { isOwner },
-                        "draft".takeIf { app.visibility == "ADMIN_ONLY" },
-                        ReleaseChannel.fromRaw(app.channel).label.takeIf { app.channel != "STABLE" }
-                    )
-                    Text(
-                        details.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                when {
-                    progress != null -> Button(onClick = {}, enabled = false) {
-                        Text(if (progress < 0) "Installing" else "$progress%")
-                    }
-                    installed != null && !update -> OutlinedButton(onClick = onOpen) { Text("Open") }
-                    app.apkUrl.isBlank() -> OutlinedButton(onClick = onClick) { Text("View") }
-                    else -> Button(onClick = onInstall) { Text(if (update) "Update" else "Install") }
-                }
+        Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            AppMonogramAvatar(appName = app.name, accentHex = app.accentHex, size = 72.dp, iconUrl = app.iconUrl)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                app.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            val tag = when {
+                app.visibility == "ADMIN_ONLY" -> "draft"
+                app.channel != "STABLE" -> ReleaseChannel.fromRaw(app.channel).label
+                isOwner -> "yours"
+                else -> null
             }
-            if (app.description.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    app.description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+            val details = listOfNotNull(
+                "v${app.latestVersionName}",
+                formatBytes(app.sizeBytes).takeIf { app.sizeBytes > 0 },
+                tag
+            )
+            Text(
+                details.joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(6.dp))
+            // Always two lines tall, so cards in a row line up.
+            Text(
+                app.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                minLines = 2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(10.dp))
+            val wide = Modifier.fillMaxWidth()
+            when {
+                progress != null -> Button(onClick = {}, enabled = false, modifier = wide) {
+                    Text(if (progress < 0) "Installing" else "$progress%")
+                }
+                installed != null && !update -> OutlinedButton(onClick = onOpen, modifier = wide) { Text("Open") }
+                app.apkUrl.isBlank() -> OutlinedButton(onClick = onClick, modifier = wide) { Text("View") }
+                else -> Button(onClick = onInstall, modifier = wide) { Text(if (update) "Update" else "Install") }
             }
         }
     }
