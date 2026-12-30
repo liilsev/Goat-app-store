@@ -16,6 +16,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.withContext
+import com.example.data.StoreFiles
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -104,7 +105,10 @@ class ApkInstallerManager(private val context: Context) {
             require(apkUrl.startsWith("https://", ignoreCase = true)) {
                 "Only verified HTTPS APK URLs are allowed."
             }
-            val request = Request.Builder().url(apkUrl).build()
+            val request = Request.Builder().url(apkUrl).apply {
+                // Lets the admin download apps that are still waiting for review.
+                if (StoreFiles.isStoreFile(apkUrl)) StoreFiles.token()?.let { header("Authorization", "Bearer $it") }
+            }.build()
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     return@withContext Result.failure(IllegalStateException("Download failed: HTTP ${response.code}"))

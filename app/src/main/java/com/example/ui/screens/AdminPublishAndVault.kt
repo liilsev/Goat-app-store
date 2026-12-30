@@ -187,7 +187,7 @@ fun AdminPublishPanel(
                 ) {
                     Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Inspect APK")
+                    Text("Choose APK")
                 }
             }
 
@@ -378,7 +378,7 @@ fun AdminPublishPanel(
             OutlinedTextField(
                 value = apkUrl,
                 onValueChange = { apkUrl = it },
-                label = { Text("HTTPS APK Download URL (optional)") },
+                label = { Text("Download link (leave empty to upload)") },
                 singleLine = true,
                 enabled = enabled,
                 modifier = Modifier.fillMaxWidth()
@@ -386,7 +386,7 @@ fun AdminPublishPanel(
             OutlinedTextField(
                 value = sha256,
                 onValueChange = { sha256 = it },
-                label = { Text("SHA-256 Checksum (auto-filled by Inspect APK)") },
+                label = { Text("SHA-256 Checksum (auto-filled by Choose APK)") },
                 singleLine = true,
                 enabled = enabled,
                 modifier = Modifier.fillMaxWidth()

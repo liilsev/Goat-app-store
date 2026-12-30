@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import com.example.data.compressScreenshot
+import com.example.data.StoreFiles
 import androidx.compose.runtime.mutableStateListOf
 import android.net.Uri
 import androidx.lifecycle.ViewModel
@@ -479,8 +480,11 @@ class GoatStoreViewModel(
     fun currentUserId(): String = repository.currentUserId()
 
     suspend fun inspectLocalApk(uri: Uri): Result<ApkInspectionResult> {
-        return installerManager.inspectLocalApk(uri)
+        return installerManager.inspectLocalApk(uri).onSuccess { apkDraft = it.packageName to uri }
     }
+
+    /** The APK picked in the publish form: package name and file. It uploads on publish. */
+    private var apkDraft: Pair<String, Uri>? = null
 
     fun cancelOrDeleteDownload(record: DownloadRecord) {
         activeDownloadJobs.remove(record.appId)?.cancel()
@@ -702,6 +706,16 @@ class GoatStoreViewModel(
             return
         }
         viewModelScope.launch {
+            var downloadUrl = apkUrl
+            val picked = apkDraft?.takeIf { it.first == packageName.trim() }
+            if (picked != null) {
+                _messages.tryEmit("Uploading the APK… keep the app open.")
+                downloadUrl = runCatching { StoreFiles.upload(appContext, picked.second, picked.first) }
+                    .getOrElse {
+                        _messages.tryEmit("Not published. ${it.localizedMessage} Choose the APK and try again.")
+                        return@launch
+                    }
+            }
             val res = repository.publishAppOrRelease(
                 existingAppId = existingAppId,
                 name = name,
@@ -715,7 +729,7 @@ class GoatStoreViewModel(
                 minSdk = minSdk,
                 sizeBytes = sizeBytes,
                 releaseNotes = releaseNotes,
-                apkUrl = apkUrl,
+                apkUrl = downloadUrl,
                 sha256 = sha256,
                 accentHex = accentHex,
                 forceUpdate = forceUpdate,
@@ -724,6 +738,7 @@ class GoatStoreViewModel(
                 iconUrl = iconUrl
             )
             res.onSuccess { appId ->
+                apkDraft = null
                 uploadScreenshots(appId)
                 if (isAdminFlag.value) {
                     _messages.tryEmit("Published $name v$versionName ($channel).")
