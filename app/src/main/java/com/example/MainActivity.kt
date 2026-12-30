@@ -2,6 +2,8 @@ package com.example
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Build
+import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -43,6 +45,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         initialTabRoute = intent?.getStringExtra(UpdateNotifier.EXTRA_TARGET_TAB)
         val configured = isServerConfigured(this)
+        // Android 13+ shows no notifications until asked.
+        if (savedInstanceState == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !UpdateNotifier.hasNotificationPermission(this)
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
 
         setContent {
             GoatStoreTheme {

@@ -97,6 +97,7 @@ import com.example.ui.screens.AppDetailSheet
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.DownloadsScreen
 import com.example.ui.screens.PublisherStudioScreen
+import com.example.ui.components.TaskBanner
 import com.example.ui.screens.StoreScreen
 import com.example.ui.screens.SubmitCrashDialog
 import com.example.ui.theme.GlassNavSurface
@@ -191,6 +192,7 @@ fun GoatStoreShell(
     val canPublish = publisherStatus == "APPROVED"
 
     val progress by viewModel.progress.collectAsStateWithLifecycle()
+    val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     LifecycleResumeEffect(viewModel) {
         viewModel.refreshInstalledStates()
         viewModel.refreshPermissionHealth()
@@ -280,15 +282,18 @@ fun GoatStoreShell(
                 contentWindowInsets = WindowInsets.safeDrawing,
                 bottomBar = {
                     // Sits below the page, so it never covers what you are reading or typing.
-                    if (!useRail && !typing) {
-                        GlassFloatingNavBar(
-                            tabs = visibleTabs,
-                            currentTab = currentTab,
-                            onSelectTab = { currentTab = it },
-                            modifier = Modifier
-                                .navigationBarsPadding()
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        )
+                    Column {
+                        TaskBanner(tasks.values, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                        if (!useRail && !typing) {
+                            GlassFloatingNavBar(
+                                tabs = visibleTabs,
+                                currentTab = currentTab,
+                                onSelectTab = { currentTab = it },
+                                modifier = Modifier
+                                    .navigationBarsPadding()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
+                        }
                     }
                 },
                 snackbarHost = {

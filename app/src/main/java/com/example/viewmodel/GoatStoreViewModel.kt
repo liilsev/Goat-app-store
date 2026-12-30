@@ -32,6 +32,7 @@ import com.example.model.PermissionHealth
 import com.example.model.UiState
 import com.example.model.UserProfile
 import com.example.notifications.UpdateNotifier
+import com.example.ui.components.Task
 import com.example.security.VaultCrypto
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
@@ -364,6 +365,23 @@ class GoatStoreViewModel(
         _selectedAppReleases.value = UiState.Loading
     }
 
+    /** Uploads, downloads and installs in progress, shown at the bottom of the store. */
+    private val _tasks = MutableStateFlow<Map<String, Task>>(emptyMap())
+    val tasks: StateFlow<Map<String, Task>> = _tasks.asStateFlow()
+
+    private fun showTask(key: String, task: Task) {
+        if (_tasks.value[key] == task) return
+        _tasks.update { it + (key to task) }
+        UpdateNotifier.showProgress(appContext, key, task.title, task.step, task.percent, task.upload)
+    }
+
+    /** Ends a task. With a result, a normal notification says how it went. */
+    private fun endTask(key: String, result: String? = null, detail: String = "") {
+        _tasks.update { it - key }
+        UpdateNotifier.clearProgress(appContext, key)
+        if (result != null) UpdateNotifier.notifyInstallResult(appContext, result, detail, key.hashCode())
+    }
+
     fun startDownloadAndInstall(app: ManagedApp) {
         if (app.apkUrl.isBlank()) {
             _messages.tryEmit("${app.name} has no HTTPS APK URL attached yet. Upload one in Admin or install a local APK.")
@@ -378,7 +396,9 @@ class GoatStoreViewModel(
             _messages.tryEmit("${app.name} is already downloading.")
             return
         }
+        showTask(app.id, Task(app.name, "Starting…", -1))
         val job = viewModelScope.launch {
+            var installing = false
             var dlId = ""
             if (isGuest) {
                 _messages.tryEmit("Downloading ${app.name}…")
@@ -399,7 +419,12 @@ class GoatStoreViewModel(
                 appLabel = app.name,
                 packageName = app.packageName,
                 onProgress = { pct, downloaded, total ->
-                    _progress.update { it + (app.id to pct) }
+                    // Some servers don't say how big the file is; use the size on record.
+                    val shown = if (total > 0L) pct
+                    else if (app.sizeBytes > 0L) (downloaded * 100 / app.sizeBytes).toInt().coerceIn(0, 99)
+                    else -1
+                    showTask(app.id, Task(app.name, "Downloading", shown))
+                    _progress.update { it + (app.id to shown.coerceAtLeast(0)) }
                     if (pct - lastReportedPct >= 10 || pct == 100) {
                         lastReportedPct = pct
                         launch {
@@ -414,11 +439,14 @@ class GoatStoreViewModel(
                     }
                 },
                 onVerifying = {
+                    showTask(app.id, Task(app.name, "Checking…", -1))
                     launch {
                         repository.updateDownloadRecord(dlId, DownloadStatus.VERIFYING, 100, app.sizeBytes, app.sizeBytes)
                     }
                 },
                 onInstalling = {
+                    installing = true
+                    showTask(app.id, Task(app.name, "Installing…", -1))
                     _progress.update { it + (app.id to -1) }
                     launch {
                         repository.updateDownloadRecord(dlId, DownloadStatus.INSTALLING, 100, app.sizeBytes, app.sizeBytes)
@@ -429,13 +457,7 @@ class GoatStoreViewModel(
             res.onSuccess {
                 repository.updateDownloadRecord(dlId, DownloadStatus.INSTALLED, 100, app.sizeBytes, app.sizeBytes)
                 repository.recordAnalyticsEvent("INSTALL_SUCCEEDED", app.id, app.channel)
-                if (_profile.value?.notifyInstalls == true) {
-                    UpdateNotifier.notifyInstallResult(
-                        appContext,
-                        "${app.name} installed",
-                        "Version ${app.latestVersionName} is ready."
-                    )
-                }
+                endTask(app.id)
                 _messages.tryEmit("${app.name} installed.")
                 refreshInstalledStates()
             }.onFailure { err ->
@@ -453,12 +475,17 @@ class GoatStoreViewModel(
                     stackTrace = err.stackTraceToString().take(4000)
                 )
                 _messages.tryEmit("Failed: $msg")
+                // Failures while installing are already reported by the install receiver.
+                endTask(app.id, "${app.name} failed".takeIf { !installing }, msg)
             }
             activeDownloadJobs.remove(app.id)
         }
         activeDownloadJobs[app.id] = job
         _progress.update { it + (app.id to 0) }
-        job.invokeOnCompletion { _progress.update { it - app.id } }
+        job.invokeOnCompletion {
+            _progress.update { it - app.id }
+            endTask(app.id) // Cancelled; a finished one has already ended.
+        }
     }
 
     fun installFromLocalUri(uri: Uri, expectedSha256: String, appName: String) {
@@ -705,19 +732,25 @@ class GoatStoreViewModel(
             _messages.tryEmit("App name, package name, and version name are required.")
             return
         }
-        viewModelScope.launch {
+        val key = "publish:$packageName"
+        val job = viewModelScope.launch {
+            val title = "Publishing $name"
+            showTask(key, Task(title, "Preparing…", -1, upload = true))
             var downloadUrl = apkUrl
             val picked = apkDraft?.takeIf { it.first == packageName.trim() }
             if (picked != null) {
-                _messages.tryEmit("Uploading the APK… keep the app open.")
-                downloadUrl = runCatching { StoreFiles.upload(appContext, picked.second, picked.first) { part, parts ->
-                    if (parts > 1) _messages.tryEmit("Uploading part $part of $parts…")
-                } }
-                    .getOrElse {
-                        _messages.tryEmit("Not published. ${it.localizedMessage} Choose the APK and try again.")
+                downloadUrl = runCatching {
+                    StoreFiles.upload(appContext, picked.second, picked.first) { percent ->
+                        showTask(key, Task(title, "Uploading", percent, upload = true))
+                    }
+                }.getOrElse {
+                        val reason = it.localizedMessage ?: "Upload failed."
+                        _messages.tryEmit("Not published. $reason Choose the APK and try again.")
+                        endTask(key, "$name was not published", reason)
                         return@launch
                     }
             }
+            showTask(key, Task(title, "Saving…", -1, upload = true))
             val res = repository.publishAppOrRelease(
                 existingAppId = existingAppId,
                 name = name,
@@ -757,11 +790,18 @@ class GoatStoreViewModel(
                 } else {
                     _messages.tryEmit("Submitted $name v$versionName for admin approval.")
                 }
+                endTask(
+                    key,
+                    if (isAdminFlag.value) "$name published" else "$name sent for review",
+                    "Version $versionName"
+                )
                 onDone()
             }.onFailure { err ->
                 _messages.tryEmit(err.localizedMessage ?: "Failed to publish release.")
+                endTask(key, "$name was not published", err.localizedMessage ?: "Failed to publish release.")
             }
         }
+        job.invokeOnCompletion { endTask(key) }
     }
 
     fun rollbackRelease(appId: String, release: AppRelease) {

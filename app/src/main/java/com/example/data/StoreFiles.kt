@@ -41,24 +41,38 @@ object StoreFiles {
         context: Context,
         uri: Uri,
         packageName: String,
-        onPart: (part: Int, parts: Int) -> Unit,
+        onProgress: (percent: Int) -> Unit,
     ): String = withContext(Dispatchers.IO) {
         val length = context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
         require(length > 0) { "Could not read the APK. Choose it again." }
         require(length <= MAX_BYTES) { "The APK is over 2 GB, which is the upload limit." }
         val parts = ((length + PART_BYTES - 1) / PART_BYTES).toInt()
         val ids = (0 until parts).map { index ->
-            onPart(index + 1, parts)
             val offset = index * PART_BYTES
             val size = minOf(PART_BYTES, length - offset)
             // One more try, so a short signal drop doesn't throw away a long upload.
-            runCatching { sendPart(context, uri, packageName, offset, size) }
-                .getOrElse { sendPart(context, uri, packageName, offset, size) }
+            var last = -1
+            val sent = { bytes: Long ->
+                val percent = ((offset + bytes) * 100 / length).toInt()
+                if (percent != last) {
+                    last = percent
+                    onProgress(percent)
+                }
+            }
+            runCatching { sendPart(context, uri, packageName, offset, size, sent) }
+                .getOrElse { sendPart(context, uri, packageName, offset, size, sent) }
         }
         "$BASE/d/" + ids.joinToString("-") + "/" + packageName.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".apk"
     }
 
-    private suspend fun sendPart(context: Context, uri: Uri, packageName: String, offset: Long, size: Long): Long {
+    private suspend fun sendPart(
+        context: Context,
+        uri: Uri,
+        packageName: String,
+        offset: Long,
+        size: Long,
+        onSent: (bytes: Long) -> Unit,
+    ): Long {
         val body = object : RequestBody() {
             override fun contentType() = "application/vnd.android.package-archive".toMediaType()
             override fun contentLength() = size
@@ -66,7 +80,15 @@ object StoreFiles {
                 val input = context.contentResolver.openInputStream(uri) ?: error("Could not read the APK.")
                 input.source().buffer().use {
                     it.skip(offset)
-                    sink.write(it, size)
+                    // In small steps, so the progress bar moves.
+                    var done = 0L
+                    while (done < size) {
+                        val step = minOf(64 * 1024L, size - done)
+                        sink.write(it, step)
+                        sink.flush()
+                        done += step
+                        onSent(done)
+                    }
                 }
             }
         }

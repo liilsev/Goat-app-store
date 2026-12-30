@@ -139,6 +139,40 @@ object UpdateNotifier {
         }
     }
 
+    /** The ongoing notification with a progress bar. A negative percent means "still working". */
+    fun showProgress(context: Context, key: String, title: String, step: String, percent: Int, upload: Boolean) {
+        if (!hasNotificationPermission(context)) return
+        ensureChannels(context)
+        val open = PendingIntent.getActivity(
+            context,
+            key.hashCode(),
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_INSTALLS)
+            .setSmallIcon(if (upload) android.R.drawable.stat_sys_upload else android.R.drawable.stat_sys_download)
+            .setContentTitle(title)
+            .setContentText(if (percent >= 0) "$step $percent%" else step)
+            .setProgress(100, percent.coerceAtLeast(0), percent < 0)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(open)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(progressId(key), notification)
+        } catch (_: SecurityException) {
+            // Permission revoked between check and notify
+        }
+    }
+
+    fun clearProgress(context: Context, key: String) {
+        NotificationManagerCompat.from(context).cancel(progressId(key))
+    }
+
+    private fun progressId(key: String) = "progress:$key".hashCode()
+
     fun notifyCrashAlert(
         context: Context,
         title: String,
