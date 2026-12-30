@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        val bars = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         initialTabRoute = intent?.getStringExtra(UpdateNotifier.EXTRA_TARGET_TAB)
         val configured = isServerConfigured(this)

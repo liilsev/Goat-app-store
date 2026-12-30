@@ -868,8 +868,15 @@ class GoatRepository(private val db: FirebaseFirestore) {
     suspend fun deleteApp(appId: String): Result<Unit> {
         val path = "apps/$appId"
         return try {
-            requireUserId()
-            db.collection("apps").document(appId).delete().await()
+            val uid = requireUserId()
+            val ref = db.collection("apps").document(appId)
+            // Releases go first: the rules need the app to still exist to allow it.
+            runCatching {
+                val releases = ref.collection("releases")
+                val mine = if (checkIsAdmin().getOrDefault(false)) releases else releases.whereEqualTo("publishedBy", uid)
+                mine.get().await().documents.forEach { it.reference.delete().await() }
+            }
+            ref.delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

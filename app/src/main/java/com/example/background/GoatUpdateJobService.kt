@@ -47,7 +47,11 @@ class GoatUpdateJobService : JobService() {
                 val installer = ApkInstallerManager(applicationContext)
                 apps.forEach { app ->
                     val installed = installer.getInstalledState(app.packageName)
-                    if (installed != null && app.latestVersionCode > installed.versionCode && notifyReleases) {
+                    val seen = getSharedPreferences("goat_update_alerts", MODE_PRIVATE)
+                    if (installed != null && app.latestVersionCode > installed.versionCode && notifyReleases &&
+                        seen.getLong(app.id, 0L) < app.latestVersionCode
+                    ) {
+                        seen.edit().putLong(app.id, app.latestVersionCode).apply()
                         UpdateNotifier.notifyNewUpdate(
                             context = applicationContext,
                             appId = app.id,

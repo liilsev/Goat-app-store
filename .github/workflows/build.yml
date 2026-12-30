@@ -34,6 +34,10 @@ jobs:
       - name: Note a missing Firebase config
         run: |
           [ -f app/google-services.json ] || echo "::warning::No app/google-services.json; sign-in and the catalog are off in this APK"
+      - name: Draw the screens
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app:testDebugUnitTest --tests com.example.ScreenshotTest
       - name: Build APK
         run: |
           chmod +x ./gradlew

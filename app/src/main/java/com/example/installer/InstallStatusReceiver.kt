@@ -15,6 +15,14 @@ class InstallStatusReceiver : BroadcastReceiver() {
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
         val label = intent.getStringExtra(EXTRA_APP_LABEL) ?: packageName
 
+        val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+        if (status == PackageInstaller.STATUS_SUCCESS) {
+            InstallResults.finish(sessionId, Result.success(Unit))
+        } else if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            val reason = if (status == PackageInstaller.STATUS_FAILURE_ABORTED) "Install cancelled." else message
+            InstallResults.finish(sessionId, Result.failure(IllegalStateException(reason.ifBlank { "Install failed ($status)." })))
+        }
+
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirmIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

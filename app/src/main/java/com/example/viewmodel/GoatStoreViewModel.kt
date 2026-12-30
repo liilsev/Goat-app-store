@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class AdminVaultState(
@@ -313,6 +314,14 @@ class GoatStoreViewModel(
         }
     }
 
+    /** appId to download percent; -1 while the system installer is working. */
+    private val _progress = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val progress: StateFlow<Map<String, Int>> = _progress.asStateFlow()
+
+    fun openApp(app: ManagedApp) {
+        if (!installerManager.openApp(app.packageName)) _messages.tryEmit("${app.name} has no screen to open.")
+    }
+
     fun refreshPermissionHealth() {
         _permissionHealth.value = GoatDeviceAdminReceiver.inspectPermissions(appContext)
     }
@@ -356,12 +365,8 @@ class GoatStoreViewModel(
             return
         }
         if (!installerManager.canRequestInstalls()) {
-            if (isGuest) {
-                _messages.tryEmit("Allow installs from Goat Store, then tap install again.")
-                openUnknownSourcesSettings()
-            } else {
-                _messages.tryEmit("Enable 'Install unknown apps' in Dashboard first.")
-            }
+            _messages.tryEmit("Allow installs from Goat Store, then tap install again.")
+            openUnknownSourcesSettings()
             return
         }
         if (activeDownloadJobs.containsKey(app.id)) {
@@ -389,6 +394,7 @@ class GoatStoreViewModel(
                 appLabel = app.name,
                 packageName = app.packageName,
                 onProgress = { pct, downloaded, total ->
+                    _progress.update { it + (app.id to pct) }
                     if (pct - lastReportedPct >= 10 || pct == 100) {
                         lastReportedPct = pct
                         launch {
@@ -408,6 +414,7 @@ class GoatStoreViewModel(
                     }
                 },
                 onInstalling = {
+                    _progress.update { it + (app.id to -1) }
                     launch {
                         repository.updateDownloadRecord(dlId, DownloadStatus.INSTALLING, 100, app.sizeBytes, app.sizeBytes)
                     }
@@ -420,11 +427,11 @@ class GoatStoreViewModel(
                 if (_profile.value?.notifyInstalls == true) {
                     UpdateNotifier.notifyInstallResult(
                         appContext,
-                        "${app.name} session committed",
-                        "Version ${app.latestVersionName} submitted to PackageInstaller."
+                        "${app.name} installed",
+                        "Version ${app.latestVersionName} is ready."
                     )
                 }
-                _messages.tryEmit("${app.name} v${app.latestVersionName} sent to installer.")
+                _messages.tryEmit("${app.name} installed.")
                 refreshInstalledStates()
             }.onFailure { err ->
                 val msg = err.localizedMessage ?: "Install failed"
@@ -445,6 +452,8 @@ class GoatStoreViewModel(
             activeDownloadJobs.remove(app.id)
         }
         activeDownloadJobs[app.id] = job
+        _progress.update { it + (app.id to 0) }
+        job.invokeOnCompletion { _progress.update { it - app.id } }
     }
 
     fun installFromLocalUri(uri: Uri, expectedSha256: String, appName: String) {

@@ -68,6 +68,8 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import androidx.compose.ui.draw.shadow
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.example.ui.screens.PublisherRequests
 import com.example.ui.screens.AccessCards
 import androidx.compose.material3.TextButton
@@ -164,6 +166,13 @@ fun GoatStoreShell(
     val publisherStatus by viewModel.publisherStatus.collectAsStateWithLifecycle()
     val publishers by viewModel.publishers.collectAsStateWithLifecycle()
     val canPublish = publisherStatus == "APPROVED"
+
+    val progress by viewModel.progress.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refreshInstalledStates()
+        viewModel.refreshPermissionHealth()
+        onPauseOrDispose {}
+    }
 
     val currentUid = remember(profile?.userId, vaultState.isAdminUser) {
         viewModel.currentUserId().ifBlank { profile?.userId.orEmpty() }
@@ -286,6 +295,8 @@ fun GoatStoreShell(
                                             viewModel.observeReleasesFor(app.id, isOwner = currentUid.isNotBlank() && app.ownerUid == currentUid)
                                         },
                                         onInstallClick = { viewModel.startDownloadAndInstall(it) },
+                                        onOpenApp = { viewModel.openApp(it) },
+                                        progress = progress,
                                         onOpenAdmin = { currentTab = MainTab.ADMIN },
                                         onOpenPublish = {
                                             currentTab = if (guestAccount != null) MainTab.DASHBOARD else MainTab.PUBLISH
@@ -402,6 +413,8 @@ fun GoatStoreShell(
                                                 viewModel.observeReleasesFor(app.id)
                                             },
                                             onInstallClick = { viewModel.startDownloadAndInstall(it) },
+                                        onOpenApp = { viewModel.openApp(it) },
+                                        progress = progress,
                                             onOpenAdmin = {},
                                             onOpenPublish = { currentTab = MainTab.PUBLISH }
                                         )
@@ -467,6 +480,8 @@ fun GoatStoreShell(
                                                 viewModel.observeReleasesFor(app.id)
                                             },
                                             onInstallClick = { viewModel.startDownloadAndInstall(it) },
+                                        onOpenApp = { viewModel.openApp(it) },
+                                        progress = progress,
                                             onOpenAdmin = {},
                                             onOpenPublish = { currentTab = MainTab.PUBLISH }
                                         )
@@ -506,6 +521,9 @@ fun GoatStoreShell(
                 viewModel.clearSelectedReleases()
             },
             onInstallRemote = { viewModel.startDownloadAndInstall(activeDetail) },
+            onOpen = { viewModel.openApp(activeDetail) },
+            progress = progress[activeDetail.id],
+            canReport = guestAccount == null,
             onInstallLocalUri = { uri ->
                 viewModel.installFromLocalUri(uri, activeDetail.sha256, activeDetail.name)
             },
@@ -554,26 +572,14 @@ private fun GlassFloatingNavBar(
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(30.dp)
-    val rimBrush = Brush.linearGradient(
-        colors = listOf(GlassRimBright, GlassRimSoft, Color(0x402EE6A6)),
-        start = Offset.Zero,
-        end = Offset(900f, 160f)
-    )
-    val fillBrush = Brush.verticalGradient(
-        colors = listOf(
-            Color.White.copy(alpha = 0.14f),
-            GlassNavSurface
-        )
-    )
-
     Row(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 520.dp)
             .height(68.dp)
+            .shadow(10.dp, shape)
             .clip(shape)
-            .background(fillBrush, shape)
-            .border(1.dp, rimBrush, shape)
+            .background(Color.White, shape)
             .padding(horizontal = if (tabs.size >= 5) 4.dp else 8.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
@@ -582,7 +588,7 @@ private fun GlassFloatingNavBar(
             val selected = currentTab == item.tab
             val pillColor by animateColorAsState(
                 targetValue = if (selected) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                    MaterialTheme.colorScheme.primary
                 } else {
                     Color.Transparent
                 },
@@ -590,7 +596,7 @@ private fun GlassFloatingNavBar(
             )
             val contentColor by animateColorAsState(
                 targetValue = if (selected) {
-                    MaterialTheme.colorScheme.primary
+                    MaterialTheme.colorScheme.onPrimary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
@@ -605,15 +611,6 @@ private fun GlassFloatingNavBar(
                     .minimumInteractiveComponentSize()
                     .clip(itemShape)
                     .background(pillColor, itemShape)
-                    .then(
-                        if (selected) {
-                            Modifier.border(
-                                0.75.dp,
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                                itemShape
-                            )
-                        } else Modifier
-                    )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = ripple(bounded = true),

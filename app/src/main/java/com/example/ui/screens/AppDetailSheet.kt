@@ -68,7 +68,10 @@ fun AppDetailSheet(
     onReportCrash: () -> Unit,
     onDeleteApp: () -> Unit,
     onApproveApp: (() -> Unit)? = null,
-    onRejectApp: ((String) -> Unit)? = null
+    onRejectApp: ((String) -> Unit)? = null,
+    onOpen: () -> Unit = {},
+    progress: Int? = null,
+    canReport: Boolean = true
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val apkPicker = rememberLauncherForActivityResult(
@@ -213,8 +216,10 @@ fun AppDetailSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Button(
-                    onClick = onInstallRemote,
-                    enabled = app.apkUrl.isNotBlank(),
+                    onClick = {
+                        if (installed != null && app.latestVersionCode <= installed.versionCode) onOpen() else onInstallRemote()
+                    },
+                    enabled = progress == null && (app.apkUrl.isNotBlank() || installed != null),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("detail_install_button"),
@@ -224,13 +229,15 @@ fun AppDetailSheet(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         when {
-                            app.apkUrl.isBlank() -> "No APK URL"
-                            installed != null && app.latestVersionCode > installed.versionCode -> "Update Now"
-                            else -> "Install APK"
+                            progress != null -> if (progress < 0) "Installing…" else "$progress%"
+                            installed != null && app.latestVersionCode <= installed.versionCode -> "Open"
+                            app.apkUrl.isBlank() -> "No download yet"
+                            installed != null -> "Update"
+                            else -> "Install"
                         }
                     )
                 }
-                OutlinedButton(
+                if (isAdmin) OutlinedButton(
                     onClick = { apkPicker.launch(arrayOf("application/vnd.android.package-archive", "*/*")) },
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.testTag("detail_local_apk_button")
@@ -388,7 +395,7 @@ fun AppDetailSheet(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
-                                        if (canManage && !isCurrent) {
+                                        if (isAdmin && !isCurrent) {
                                             IconButton(onClick = { onRollback(release) }) {
                                                 Icon(
                                                     imageVector = Icons.Rounded.Restore,
@@ -411,7 +418,7 @@ fun AppDetailSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onReportCrash) {
+                if (canReport) TextButton(onClick = onReportCrash) {
                     Icon(Icons.Rounded.BugReport, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Report Error")

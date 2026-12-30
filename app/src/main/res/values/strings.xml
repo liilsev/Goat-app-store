@@ -10,7 +10,7 @@
     <string name="tab_store">Store</string>
     <string name="tab_downloads">Downloads</string>
     <string name="tab_publish">Publish</string>
-    <string name="tab_dashboard">Dashboard</string>
+    <string name="tab_dashboard">Account</string>
     <string name="tab_analytics">Analytics</string>
     <string name="tab_admin">Admin</string>
     <string name="sign_in_google">Sign in with Google</string>

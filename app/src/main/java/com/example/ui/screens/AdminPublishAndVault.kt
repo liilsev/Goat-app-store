@@ -194,7 +194,7 @@ fun AdminPublishPanel(
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     borderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f),
-                    backgroundColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.05f),
+                    backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
                     cornerRadius = 14.dp
                 ) {
                     Text(

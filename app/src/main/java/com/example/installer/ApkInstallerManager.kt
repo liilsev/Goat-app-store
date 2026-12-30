@@ -10,7 +10,11 @@ import android.os.Build
 import android.provider.Settings
 import com.example.model.ApkInspectionResult
 import com.example.model.InstalledPackageState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -62,6 +66,12 @@ class ApkInstallerManager(private val context: Context) {
         }
     }
 
+    fun openApp(packageName: String): Boolean {
+        val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return true
+    }
+
     fun openUnknownSourcesSettings() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val intent = Intent(
@@ -107,6 +117,7 @@ class ApkInstallerManager(private val context: Context) {
                         val buffer = ByteArray(16 * 1024)
                         var lastPct = -1
                         while (true) {
+                            coroutineContext.ensureActive()
                             val read = input.read(buffer)
                             if (read <= 0) break
                             output.write(buffer, 0, read)
@@ -135,9 +146,12 @@ class ApkInstallerManager(private val context: Context) {
             onInstalling()
             val installRes = commitPackageSession(tempFile, appLabel, packageName)
             installRes
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            tempFile.delete()
             Result.failure(e)
+        } finally {
+            tempFile.delete()
         }
     }
 
@@ -229,7 +243,7 @@ class ApkInstallerManager(private val context: Context) {
             }
         }
 
-    private fun commitPackageSession(apkFile: File, appLabel: String, packageName: String): Result<Unit> {
+    private suspend fun commitPackageSession(apkFile: File, appLabel: String, packageName: String): Result<Unit> {
         return try {
             val installer = context.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
@@ -239,6 +253,7 @@ class ApkInstallerManager(private val context: Context) {
                 }
             }
             val sessionId = installer.createSession(params)
+            val answer = InstallResults.expect(sessionId)
             installer.openSession(sessionId).use { session ->
                 FileInputStream(apkFile).use { input ->
                     session.openWrite("goat_package", 0, apkFile.length()).use { output ->
@@ -262,7 +277,10 @@ class ApkInstallerManager(private val context: Context) {
                 )
                 session.commit(statusPendingIntent.intentSender)
             }
-            Result.success(Unit)
+            withTimeoutOrNull(10 * 60_000L) { answer.await() }
+                ?: Result.failure(IllegalStateException("Installation was not confirmed."))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
