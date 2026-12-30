@@ -710,7 +710,9 @@ class GoatStoreViewModel(
             val picked = apkDraft?.takeIf { it.first == packageName.trim() }
             if (picked != null) {
                 _messages.tryEmit("Uploading the APK… keep the app open.")
-                downloadUrl = runCatching { StoreFiles.upload(appContext, picked.second, picked.first) }
+                downloadUrl = runCatching { StoreFiles.upload(appContext, picked.second, picked.first) { part, parts ->
+                    if (parts > 1) _messages.tryEmit("Uploading part $part of $parts…")
+                } }
                     .getOrElse {
                         _messages.tryEmit("Not published. ${it.localizedMessage} Choose the APK and try again.")
                         return@launch

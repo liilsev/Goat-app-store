@@ -7,7 +7,10 @@
 const REPO = "liilsev/goat-store-apks";
 const PROJECT = "coated-tv";
 const TAG = "apks";
-const MAX_BYTES = 100 * 1000 * 1000; // Cloudflare free plan request limit
+// Cloudflare's free plan takes 100 MB per request, so the store sends big APKs in parts.
+const MAX_BYTES = 100 * 1000 * 1000;
+// 2 GB in all. Also keeps one download within the free plan's 50 requests to GitHub.
+const MAX_PARTS = 20;
 const DOCS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
 
 export default {
@@ -15,8 +18,8 @@ export default {
     const url = new URL(request.url);
     try {
       if (request.method === "POST" && url.pathname === "/upload") return await upload(request, url, env);
-      const file = url.pathname.match(/^\/d\/(\d+)\/[A-Za-z0-9._-]+\.apk$/);
-      if (request.method === "GET" && file) return await download(request, url, env, file[1]);
+      const file = url.pathname.match(/^\/d\/(\d+(?:-\d+)*)\/[A-Za-z0-9._-]+\.apk$/);
+      if (request.method === "GET" && file) return await download(request, url, env, file[1].split("-"));
       return new Response("Goat Store files", { status: url.pathname === "/" ? 200 : 404 });
     } catch (error) {
       console.log(error.stack || error);
@@ -107,7 +110,7 @@ async function upload(request, url, env) {
   if (!(await mayUpload(user))) throw fail(403, "Only approved publishers can upload.");
   const length = Number(request.headers.get("Content-Length"));
   if (!length || !request.body) throw fail(411, "Empty file.");
-  if (length > MAX_BYTES) throw fail(413, "The APK is over 100 MB.");
+  if (length > MAX_BYTES) throw fail(413, "That part is over 100 MB.");
 
   const label = (url.searchParams.get("app") || "app").replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 80);
   const name = `${label}-${crypto.randomUUID()}.apk`;
@@ -123,15 +126,53 @@ async function upload(request, url, env) {
   if (!res.ok) throw fail(502, `GitHub upload failed (${res.status}).`);
   await sending;
   const asset = await res.json();
-  return Response.json({ url: `${url.origin}/d/${asset.id}/${name}` });
+  return Response.json({ id: asset.id });
 }
 
-async function download(request, url, env, assetId) {
+async function download(request, url, env, parts) {
+  if (parts.length > MAX_PARTS) throw fail(404, "File not found.");
   const user = signedIn(request);
   const allowed = (user && (await isAdmin(user))) || (await isPublished(url.origin + url.pathname));
   if (!allowed) throw fail(403, "This app is not available.");
 
-  // GitHub answers with a short-lived private link; we fetch it here so nobody sees it.
+  // Sizes first, so the app can show progress and notice a cut-off download.
+  let total = 0;
+  if (parts.length > 1) {
+    const release = await github(env, `https://api.github.com/repos/${REPO}/releases/tags/${TAG}`);
+    if (!release.ok) throw fail(502, "Could not reach the files.");
+    const sizes = new Map((await release.json()).assets.map((a) => [String(a.id), a.size]));
+    for (const id of parts) {
+      if (!sizes.has(id)) throw fail(404, "File not found.");
+      total += sizes.get(id);
+    }
+  }
+
+  const first = await openAsset(env, parts[0]);
+  const headers = { "Content-Type": "application/vnd.android.package-archive" };
+  if (parts.length === 1) {
+    const length = first.headers.get("Content-Length");
+    if (length) headers["Content-Length"] = length;
+    return new Response(first.body, { headers });
+  }
+
+  // Join the parts into one stream, opening each only when the one before is done.
+  const pipe = new FixedLengthStream(total);
+  (async () => {
+    let file = first;
+    for (let i = 0; i < parts.length; i++) {
+      if (i > 0) file = await openAsset(env, parts[i]);
+      await file.body.pipeTo(pipe.writable, { preventClose: true });
+    }
+    await pipe.writable.close();
+  })().catch((error) => {
+    console.log(error.stack || error);
+    pipe.writable.abort(error).catch(() => {});
+  });
+  return new Response(pipe.readable, { headers });
+}
+
+// GitHub answers with a short-lived private link; we fetch it here so nobody sees it.
+async function openAsset(env, assetId) {
   const asset = await github(env, `https://api.github.com/repos/${REPO}/releases/assets/${assetId}`, {
     headers: { Accept: "application/octet-stream" },
     redirect: "manual",
@@ -139,8 +180,5 @@ async function download(request, url, env, assetId) {
   const location = asset.headers.get("Location");
   const file = location ? await fetch(location) : asset;
   if (!file.ok) throw fail(404, "File not found.");
-  const headers = { "Content-Type": "application/vnd.android.package-archive" };
-  const length = file.headers.get("Content-Length");
-  if (length) headers["Content-Length"] = length;
-  return new Response(file.body, { headers });
+  return file;
 }

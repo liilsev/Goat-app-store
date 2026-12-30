@@ -11,6 +11,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okio.BufferedSink
+import okio.buffer
 import okio.source
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
@@ -18,7 +19,9 @@ import java.util.concurrent.TimeUnit
 /** The store's own file server (worker/goat-store-files.js), which keeps APKs in a private repo. */
 object StoreFiles {
     private const val BASE = "https://goat-store-files.liilsev.workers.dev"
-    private const val MAX_BYTES = 100L * 1000 * 1000
+    // The server takes 100 MB at a time, so bigger APKs go up in parts.
+    private const val PART_BYTES = 100L * 1000 * 1000
+    private const val MAX_BYTES = 20 * PART_BYTES
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
@@ -34,28 +37,50 @@ object StoreFiles {
     }.getOrNull()
 
     /** Sends the APK and returns the download link to store with the app. */
-    suspend fun upload(context: Context, uri: Uri, packageName: String): String = withContext(Dispatchers.IO) {
+    suspend fun upload(
+        context: Context,
+        uri: Uri,
+        packageName: String,
+        onPart: (part: Int, parts: Int) -> Unit,
+    ): String = withContext(Dispatchers.IO) {
         val length = context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
         require(length > 0) { "Could not read the APK. Choose it again." }
-        require(length <= MAX_BYTES) { "The APK is over 100 MB, which is the upload limit." }
+        require(length <= MAX_BYTES) { "The APK is over 2 GB, which is the upload limit." }
+        val parts = ((length + PART_BYTES - 1) / PART_BYTES).toInt()
+        val ids = (0 until parts).map { index ->
+            onPart(index + 1, parts)
+            val offset = index * PART_BYTES
+            val size = minOf(PART_BYTES, length - offset)
+            // One more try, so a short signal drop doesn't throw away a long upload.
+            runCatching { sendPart(context, uri, packageName, offset, size) }
+                .getOrElse { sendPart(context, uri, packageName, offset, size) }
+        }
+        "$BASE/d/" + ids.joinToString("-") + "/" + packageName.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".apk"
+    }
+
+    private suspend fun sendPart(context: Context, uri: Uri, packageName: String, offset: Long, size: Long): Long {
         val body = object : RequestBody() {
             override fun contentType() = "application/vnd.android.package-archive".toMediaType()
-            override fun contentLength() = length
+            override fun contentLength() = size
             override fun writeTo(sink: BufferedSink) {
                 val input = context.contentResolver.openInputStream(uri) ?: error("Could not read the APK.")
-                input.source().use { sink.writeAll(it) }
+                input.source().buffer().use {
+                    it.skip(offset)
+                    sink.write(it, size)
+                }
             }
         }
+        // Asked for every part: a long upload can outlive one token.
         val signIn = token() ?: error("Sign in first.")
         val request = Request.Builder()
             .url("$BASE/upload?app=" + Uri.encode(packageName))
             .header("Authorization", "Bearer $signIn")
             .post(body)
             .build()
-        client.newCall(request).execute().use { response ->
+        return client.newCall(request).execute().use { response ->
             val text = response.body?.string().orEmpty()
             check(response.isSuccessful) { text.take(150).ifBlank { "Upload failed: HTTP ${response.code}" } }
-            JSONObject(text).getString("url")
+            JSONObject(text).getLong("id")
         }
     }
 }
