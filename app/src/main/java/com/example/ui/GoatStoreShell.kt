@@ -572,14 +572,26 @@ private fun GlassFloatingNavBar(
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(30.dp)
+    val rimBrush = Brush.linearGradient(
+        colors = listOf(GlassRimBright, GlassRimSoft, Color(0x402EE6A6)),
+        start = Offset.Zero,
+        end = Offset(900f, 160f)
+    )
+    val fillBrush = Brush.verticalGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.14f),
+            GlassNavSurface
+        )
+    )
+
     Row(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 520.dp)
             .height(68.dp)
-            .shadow(10.dp, shape)
             .clip(shape)
-            .background(Color.White, shape)
+            .background(fillBrush, shape)
+            .border(1.dp, rimBrush, shape)
             .padding(horizontal = if (tabs.size >= 5) 4.dp else 8.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
@@ -588,7 +600,7 @@ private fun GlassFloatingNavBar(
             val selected = currentTab == item.tab
             val pillColor by animateColorAsState(
                 targetValue = if (selected) {
-                    MaterialTheme.colorScheme.primary
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
                 } else {
                     Color.Transparent
                 },
@@ -596,7 +608,7 @@ private fun GlassFloatingNavBar(
             )
             val contentColor by animateColorAsState(
                 targetValue = if (selected) {
-                    MaterialTheme.colorScheme.onPrimary
+                    MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
@@ -611,6 +623,15 @@ private fun GlassFloatingNavBar(
                     .minimumInteractiveComponentSize()
                     .clip(itemShape)
                     .background(pillColor, itemShape)
+                    .then(
+                        if (selected) {
+                            Modifier.border(
+                                0.75.dp,
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                                itemShape
+                            )
+                        } else Modifier
+                    )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = ripple(bounded = true),

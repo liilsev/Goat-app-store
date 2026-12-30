@@ -196,7 +196,7 @@ fun AdminScreen(
                     .fillMaxWidth()
                     .height(148.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .border(1.dp, Color(0x1F1D1B18), RoundedCornerShape(24.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(24.dp))
             ) {
                 AsyncImage(
                     model = R.drawable.img_admin_vault_banner,
@@ -211,7 +211,7 @@ fun AdminScreen(
                         .fillMaxSize()
                         .background(
                             Brush.horizontalGradient(
-                                listOf(Color(0xFFFFD99A), Color(0xF2FFD99A), Color(0x99FFD99A))
+                                listOf(Color(0xEE0A0F14), Color(0xAA0A0F14), Color(0x330A0F14))
                             )
                         )
                 )
@@ -693,7 +693,7 @@ private fun AdminVaultGate(
                 .fillMaxWidth()
                 .height(140.dp)
                 .clip(RoundedCornerShape(24.dp))
-                .border(1.dp, Color(0x1F1D1B18), RoundedCornerShape(24.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(24.dp))
         ) {
             AsyncImage(
                 model = R.drawable.img_admin_vault_banner,
@@ -706,7 +706,7 @@ private fun AdminVaultGate(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xE6FFD99A)),
+                    .background(Color(0x990A0F14)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(

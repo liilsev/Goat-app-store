@@ -37,7 +37,7 @@ val MonoCodeStyle = TextStyle(
 )
 
 val MonoBadgeStyle = TextStyle(
-    fontFamily = InterFamily,
+    fontFamily = JetBrainsMonoFamily,
     fontWeight = FontWeight.Medium,
     fontSize = 11.sp,
     lineHeight = 14.sp,

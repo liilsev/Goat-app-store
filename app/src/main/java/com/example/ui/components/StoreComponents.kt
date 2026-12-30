@@ -33,7 +33,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -59,35 +58,138 @@ import com.example.ui.theme.MonoBadgeStyle
 import com.example.ui.theme.ObsidianBg
 import java.util.Locale
 
-/** The plain page behind every screen. */
+/**
+ * Luminous multi-layer ambient aurora canvas placed behind translucent glass surfaces
+ * so frosted cards, pills, and floating docks visibly refract light and color.
+ */
 @Composable
 fun ClearGlassBackdrop(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        Modifier.graphicsLayer {
+            renderEffect = RenderEffect
+                .createBlurEffect(120f, 120f, Shader.TileMode.CLAMP)
+                .asComposeRenderEffect()
+        }
+    } else {
+        Modifier
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        content = content
-    )
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xFF04101A),
+                        ObsidianBg,
+                        Color(0xFF071622)
+                    ),
+                    start = Offset(0f, 0f),
+                    end = Offset(900f, 1800f)
+                )
+            )
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(blurModifier)
+        ) {
+            val w = size.width
+            val h = size.height
+            // Top-left electric emerald orb
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(AuroraEmerald.copy(alpha = 0.42f), Color.Transparent),
+                    center = Offset(w * 0.14f, h * 0.12f),
+                    radius = w * 0.72f
+                ),
+                center = Offset(w * 0.14f, h * 0.12f),
+                radius = w * 0.72f
+            )
+            // Mid-right icy cyan orb
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(AuroraCyan.copy(alpha = 0.36f), Color.Transparent),
+                    center = Offset(w * 0.92f, h * 0.42f),
+                    radius = w * 0.68f
+                ),
+                center = Offset(w * 0.92f, h * 0.42f),
+                radius = w * 0.68f
+            )
+            // Lower-left soft indigo glass reflection orb
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(AuroraIndigo.copy(alpha = 0.32f), Color.Transparent),
+                    center = Offset(w * 0.22f, h * 0.84f),
+                    radius = w * 0.74f
+                ),
+                center = Offset(w * 0.22f, h * 0.84f),
+                radius = w * 0.74f
+            )
+            // Subtle crisp top-right light streak
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFE0F7FF).copy(alpha = 0.12f), Color.Transparent),
+                    center = Offset(w * 0.78f, h * 0.08f),
+                    radius = w * 0.45f
+                ),
+                center = Offset(w * 0.78f, h * 0.08f),
+                radius = w * 0.45f
+            )
+        }
+        content()
+    }
 }
 
-/** A solid rounded card. */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     borderColor: Color = GlassRimBright,
     backgroundColor: Color = GlassBodyTint,
-    cornerRadius: Dp = 24.dp,
+    cornerRadius: Dp = 22.dp,
     content: @Composable () -> Unit
 ) {
     val shape = RoundedCornerShape(cornerRadius)
+    val rimBrush = Brush.linearGradient(
+        colors = listOf(
+            borderColor.copy(alpha = borderColor.alpha.coerceAtLeast(0.32f)),
+            GlassRimSoft,
+            borderColor.copy(alpha = 0.18f)
+        ),
+        start = Offset.Zero,
+        end = Offset(700f, 500f)
+    )
+    val fillBrush = Brush.verticalGradient(
+        colors = listOf(
+            GlassTopSheen.copy(alpha = if (backgroundColor == GlassBodyTint) 0.16f else backgroundColor.alpha + 0.06f),
+            backgroundColor,
+            GlassBottomTint.copy(alpha = if (backgroundColor == GlassBodyTint) 0.08f else backgroundColor.alpha)
+        )
+    )
+
     Box(
         modifier = modifier
             .clip(shape)
-            .background(backgroundColor.compositeOver(Color.White), shape)
-            .border(1.dp, borderColor, shape)
+            .background(fillBrush, shape)
+            .drawBehind {
+                // Crisp top inner specular highlight hairline
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.42f),
+                            Color.Transparent
+                        )
+                    ),
+                    start = Offset(size.width * 0.08f, 1.dp.toPx()),
+                    end = Offset(size.width * 0.92f, 1.dp.toPx()),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+            .border(width = 1.dp, brush = rimBrush, shape = shape)
     ) {
         content()
     }
@@ -105,11 +207,16 @@ fun StatusPill(
         modifier = modifier
             .clip(shape)
             .background(containerColor, shape)
+            .border(
+                width = 0.75.dp,
+                color = contentColor.copy(alpha = 0.35f),
+                shape = shape
+            )
             .padding(horizontal = 10.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = text.lowercase(Locale.US).replaceFirstChar { it.uppercase() },
+            text = text.uppercase(Locale.US),
             style = MonoBadgeStyle,
             color = contentColor,
             maxLines = 1,
@@ -189,7 +296,25 @@ fun AppMonogramAvatar(
         modifier = Modifier
             .size(size)
             .clip(shape)
-            .background(accent),
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        accent.copy(alpha = 0.34f),
+                        Color.White.copy(alpha = 0.08f),
+                        accent.copy(alpha = 0.14f)
+                    )
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.55f),
+                        accent.copy(alpha = 0.45f)
+                    )
+                ),
+                shape = shape
+            ),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -218,26 +343,34 @@ fun EmptyArtworkCard(
     modifier: Modifier = Modifier,
     action: (@Composable () -> Unit)? = null
 ) {
+    val previewPainter = if (LocalInspectionMode.current) {
+        painterResource(R.drawable.img_empty_releases)
+    } else {
+        null
+    }
     GlassCard(modifier = modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
+                .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(
+            AsyncImage(
+                model = R.drawable.img_empty_releases,
+                contentDescription = title,
+                placeholder = previewPainter,
+                error = previewPainter,
                 modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.tertiaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = title.take(1),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                )
-            }
+                    .fillMaxWidth(0.75f)
+                    .height(140.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(
+                        1.dp,
+                        Color.White.copy(alpha = 0.22f),
+                        RoundedCornerShape(16.dp)
+                    ),
+                contentScale = ContentScale.Crop
+            )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = title,
@@ -266,7 +399,7 @@ fun DailyBarChart(
     barColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val trackColor = Color.Black.copy(alpha = 0.06f)
+    val trackColor = Color.White.copy(alpha = 0.08f)
     val maxVal = (bars.maxOfOrNull { it.second } ?: 1).coerceAtLeast(1)
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -292,7 +425,7 @@ fun DailyBarChart(
                 if (h > 0f) {
                     drawRoundRect(
                         brush = Brush.verticalGradient(
-                            colors = listOf(barColor, barColor.copy(alpha = 0.6f)),
+                            colors = listOf(Color.White.copy(alpha = 0.9f), barColor, barColor.copy(alpha = 0.42f)),
                             startY = size.height - h,
                             endY = size.height
                         ),
@@ -327,7 +460,7 @@ fun CrashFreeDonut(
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val error = MaterialTheme.colorScheme.error
-    val track = Color.Black.copy(alpha = 0.08f)
+    val track = Color.White.copy(alpha = 0.12f)
     val clamped = crashFreePercent.coerceIn(0f, 100f)
 
     Box(modifier = modifier.size(96.dp), contentAlignment = Alignment.Center) {
@@ -405,7 +538,7 @@ fun HorizontalBarRow(
                 .fillMaxWidth()
                 .height(8.dp)
                 .clip(RoundedCornerShape(50))
-                .background(Color.Black.copy(alpha = 0.08f))
+                .background(Color.White.copy(alpha = 0.10f))
         ) {
             Box(
                 modifier = Modifier
@@ -414,7 +547,7 @@ fun HorizontalBarRow(
                     .clip(RoundedCornerShape(50))
                     .background(
                         Brush.horizontalGradient(
-                            listOf(color.copy(alpha = 0.72f), color)
+                            listOf(color.copy(alpha = 0.72f), color, Color.White.copy(alpha = 0.75f))
                         )
                     )
             )

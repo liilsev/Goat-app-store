@@ -243,7 +243,7 @@ fun PublisherStudioScreen(
                     borderColor = when (app.visibility) {
                         "PENDING_REVIEW" -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)
                         "REJECTED" -> MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
-                        else -> MaterialTheme.colorScheme.outlineVariant
+                        else -> androidx.compose.ui.graphics.Color.White.copy(alpha = 0.22f)
                     }
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {

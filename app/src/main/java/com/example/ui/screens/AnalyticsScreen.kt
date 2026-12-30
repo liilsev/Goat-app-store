@@ -379,7 +379,7 @@ fun CrashReportCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
-                            androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.06f),
+                            androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.28f),
                             RoundedCornerShape(12.dp)
                         )
                         .padding(10.dp)
