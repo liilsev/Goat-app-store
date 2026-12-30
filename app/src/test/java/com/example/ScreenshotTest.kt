@@ -43,8 +43,9 @@ class ScreenshotTest {
         compose.runOnUiThread { view.draw(Canvas(bitmap)) }
         val small = Bitmap.createScaledBitmap(bitmap, view.width / 2, view.height / 2, true)
         val out = ByteArrayOutputStream()
-        small.compress(Bitmap.CompressFormat.PNG, 100, out)
-        println("SHOT $name " + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP))
+        small.compress(Bitmap.CompressFormat.JPEG, 88, out)
+        // The build log drops very long lines, so the picture goes out in pieces.
+        Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP).chunked(4000).forEach { println("SHOT $name $it") }
     }
 
     private fun app(id: String, name: String, category: String, color: String, version: Long) = ManagedApp(
