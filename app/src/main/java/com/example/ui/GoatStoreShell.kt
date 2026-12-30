@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -247,14 +249,29 @@ fun GoatStoreShell(
     ClearGlassBackdrop {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val useRail = maxWidth >= 600.dp
+            // The bar gets out of the way while the keyboard is open.
+            val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
             Scaffold(
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets.safeDrawing,
+                bottomBar = {
+                    // Sits below the page, so it never covers what you are reading or typing.
+                    if (!useRail && !typing) {
+                        GlassFloatingNavBar(
+                            tabs = visibleTabs,
+                            currentTab = currentTab,
+                            onSelectTab = { currentTab = it },
+                            modifier = Modifier
+                                .navigationBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
+                },
                 snackbarHost = {
                     SnackbarHost(
                         hostState = snackbarHostState,
-                        modifier = Modifier.padding(bottom = if (useRail) 8.dp else 84.dp)
+                        modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
             ) { innerPadding ->
@@ -510,19 +527,6 @@ fun GoatStoreShell(
                                 }
                             }
                         }
-                    }
-
-                    // Floating Clear Glass Pill Navigation Dock
-                    if (!useRail) {
-                        GlassFloatingNavBar(
-                            tabs = visibleTabs,
-                            currentTab = currentTab,
-                            onSelectTab = { currentTab = it },
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .navigationBarsPadding()
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                        )
                     }
                 }
             }
