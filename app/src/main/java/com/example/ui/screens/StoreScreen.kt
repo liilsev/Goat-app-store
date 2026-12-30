@@ -111,7 +111,7 @@ fun StoreScreen(
                     )
                 }
                 IconButton(onClick = onRefresh, modifier = Modifier.testTag("store_refresh_button")) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "Refresh")
+                    Icon(Icons.Rounded.Refresh, contentDescription = "Refresh", tint = MaterialTheme.colorScheme.onBackground)
                 }
             }
         }
