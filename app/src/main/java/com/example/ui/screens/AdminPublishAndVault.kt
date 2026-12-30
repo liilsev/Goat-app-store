@@ -267,24 +267,14 @@ fun AdminPublishPanel(
                 }
             }
 
-            if (iconUrl.startsWith("https://")) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    com.example.ui.components.AppMonogramAvatar(
-                        appName = name.ifBlank { "App" },
-                        accentHex = accentHex,
-                        size = 44.dp,
-                        iconUrl = iconUrl
-                    )
-                    Text(
-                        text = "Preview app icon",
-                        style = MonoBadgeStyle,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                }
-            }
+            com.example.ui.components.IconPicker(
+                appName = name,
+                accentHex = accentHex,
+                icon = iconUrl,
+                enabled = enabled,
+                onPicked = { iconUrl = it },
+                onError = onMessage
+            )
 
             OutlinedTextField(
                 value = name,
@@ -441,6 +431,10 @@ fun AdminPublishPanel(
 
             Button(
                 onClick = {
+                    if (iconUrl.isBlank()) {
+                        onMessage("Add an app icon first.")
+                        return@Button
+                    }
                     val effectiveVis = if (isAdmin) visibility else "PENDING_REVIEW"
                     val effectiveForce = if (isAdmin) forceUpdate else false
                     onPublish(

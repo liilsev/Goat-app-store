@@ -114,7 +114,7 @@ service cloud.firestore {
              data.crashCount is int && data.crashCount >= 0 &&
              data.releaseNotes is string && data.releaseNotes.size() <= 1000 &&
              (!('apkUrl' in data) || (data.apkUrl is string && data.apkUrl.size() <= 1000 && (data.apkUrl == '' || data.apkUrl.matches('^https://.*')))) &&
-             (!('iconUrl' in data) || (data.iconUrl is string && data.iconUrl.size() <= 500 && (data.iconUrl == '' || data.iconUrl.matches('^https://.*')))) &&
+             (!('iconUrl' in data) || (data.iconUrl is string && data.iconUrl.size() <= 40000 && (data.iconUrl == '' || data.iconUrl.matches('^(https://|data:image/webp;base64,).*')))) &&
              (!('sha256' in data) || (data.sha256 is string && data.sha256.size() <= 128)) &&
              data.accentHex is string && data.accentHex.size() == 7 && data.accentHex.matches('^#[0-9a-fA-F]{6}$') &&
              data.iconSymbol is string && data.iconSymbol.size() >= 1 && data.iconSymbol.size() <= 40 &&

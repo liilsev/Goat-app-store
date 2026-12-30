@@ -3,6 +3,9 @@ package com.example.ui.components
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.Build
+import android.util.Base64
+import java.nio.ByteBuffer
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -323,9 +326,18 @@ fun AppMonogramAvatar(
             color = Color.White,
             maxLines = 1
         )
-        if (iconUrl.startsWith("https://")) {
+        val model: Any? = remember(iconUrl) {
+            when {
+                iconUrl.startsWith("https://") -> iconUrl
+                iconUrl.startsWith("data:image/") -> runCatching {
+                    ByteBuffer.wrap(Base64.decode(iconUrl.substringAfter(","), Base64.DEFAULT))
+                }.getOrNull()
+                else -> null
+            }
+        }
+        if (model != null) {
             AsyncImage(
-                model = iconUrl,
+                model = model,
                 contentDescription = "$appName icon",
                 modifier = Modifier
                     .fillMaxSize()

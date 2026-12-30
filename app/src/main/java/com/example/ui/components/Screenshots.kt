@@ -29,6 +29,14 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import com.example.data.encodeIcon
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.Row
 
 const val MAX_SCREENSHOTS = 5
 
@@ -94,6 +102,39 @@ fun ScreenshotStrip(appId: String) {
                     contentScale = ContentScale.FillHeight,
                 )
             }
+        }
+    }
+}
+
+/** The "app icon" part of the publish form. */
+@Composable
+fun IconPicker(
+    appName: String,
+    accentHex: String,
+    icon: String,
+    enabled: Boolean,
+    onPicked: (String) -> Unit,
+    onError: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                runCatching { withContext(Dispatchers.IO) { encodeIcon(context.applicationContext, uri) } }
+                    .onSuccess(onPicked)
+                    .onFailure { onError(it.localizedMessage ?: "Could not use that picture.") }
+            }
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        AppMonogramAvatar(appName = appName.ifBlank { "App" }, accentHex = accentHex, size = 64.dp, iconUrl = icon)
+        Column {
+            Text("App icon", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            OutlinedButton(
+                onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                enabled = enabled,
+            ) { Text(if (icon.isEmpty()) "Choose icon" else "Change icon") }
         }
     }
 }

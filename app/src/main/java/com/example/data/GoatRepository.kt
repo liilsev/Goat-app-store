@@ -713,8 +713,10 @@ class GoatRepository(private val db: FirebaseFirestore) {
                 return Result.failure(IllegalArgumentException("APK URL must start with https:// or be left blank."))
             }
             val cleanIconUrl = iconUrl.trim()
-            if (cleanIconUrl.isNotEmpty() && (!cleanIconUrl.startsWith("https://") || cleanIconUrl.length > 500)) {
-                return Result.failure(IllegalArgumentException("Icon URL must start with https:// and be under 500 characters."))
+            val uploadedIcon = cleanIconUrl.startsWith("data:image/") && cleanIconUrl.length < MAX_ICON_LENGTH
+            val linkedIcon = cleanIconUrl.startsWith("https://") && cleanIconUrl.length <= 500
+            if (cleanIconUrl.isNotEmpty() && !uploadedIcon && !linkedIcon) {
+                return Result.failure(IllegalArgumentException("That app icon can't be used. Choose another picture."))
             }
             val cleanHex = if (accentHex.matches(Regex("^#[0-9a-fA-F]{6}$"))) accentHex else "#10B981"
             val effectiveVisibility = if (isAdmin) visibility else "PENDING_REVIEW"
