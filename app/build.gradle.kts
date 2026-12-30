@@ -69,7 +69,11 @@ android {
   testOptions {
     unitTests {
       isIncludeAndroidResources = true
-      all { it.testLogging.showStandardStreams = true }
+      all {
+        it.testLogging.showStandardStreams = true
+        // Maven Central often answers 429 to Robolectric's download; use Google's mirror.
+        it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+      }
     }
   }
   dependenciesInfo {
