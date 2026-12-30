@@ -114,7 +114,8 @@ fun AdminScreen(
     onDeleteCrashReport: (String) -> Unit,
     onApproveApp: (ManagedApp) -> Unit = {},
     onRejectApp: (ManagedApp, String) -> Unit = { _, _ -> },
-    onMessage: (String) -> Unit
+    onMessage: (String) -> Unit,
+    publisherRequests: @Composable () -> Unit = {}
 ) {
     val previewBanner = if (LocalInspectionMode.current) {
         painterResource(R.drawable.img_admin_vault_banner)
@@ -186,6 +187,8 @@ fun AdminScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        item { publisherRequests() }
+
         // Admin Header Banner
         item {
             Box(

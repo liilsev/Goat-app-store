@@ -34,6 +34,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+data class Publisher(val uid: String, val name: String, val email: String, val status: String)
+
 class GoatRepository(private val db: FirebaseFirestore) {
 
     constructor(context: Context) : this(
@@ -522,6 +524,64 @@ class GoatRepository(private val db: FirebaseFirestore) {
     }
 
     // --- Admin Operations ---
+
+    /** The rules compare the password; it is never stored in the app or readable from it. */
+    suspend fun unlockAdmin(password: String): Result<Unit> {
+        return try {
+            val user = auth.currentUser ?: throw IllegalStateException("Sign in first.")
+            val claim = db.collection("admin_claims").document(user.uid)
+            claim.set(mapOf("code" to password)).await()
+            try {
+                val grant = db.collection("admins").document(user.uid)
+                if (!grant.get().await().exists()) {
+                    grant.set(
+                        mapOf(
+                            "email" to (user.email ?: "").take(160),
+                            "grantedBy" to user.uid,
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                }
+            } finally {
+                claim.delete()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /** "PENDING", "APPROVED" or null when the user never asked. */
+    fun observeMyPublisherStatus(): Flow<String?> =
+        db.collection("publishers").document(currentUserId()).snapshots().map { it.getString("status") }
+
+    fun observePublishers(): Flow<List<Publisher>> =
+        db.collection("publishers").snapshots().map { snap ->
+            snap.documents.map {
+                Publisher(it.id, it.getString("name").orEmpty(), it.getString("email").orEmpty(), it.getString("status").orEmpty())
+            }.sortedBy { it.status != "PENDING" }
+        }
+
+    suspend fun requestPublisher(): Result<Unit> = runCatching {
+        val user = auth.currentUser ?: throw IllegalStateException("Sign in first.")
+        db.collection("publishers").document(user.uid).set(
+            mapOf(
+                "name" to (user.displayName ?: "").take(80),
+                "email" to (user.email ?: "").take(160),
+                "status" to "PENDING",
+                "createdAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+        Unit
+    }
+
+    suspend fun setPublisher(uid: String, approve: Boolean): Result<Unit> = runCatching {
+        val ref = db.collection("publishers").document(uid)
+        if (approve) ref.update("status", "APPROVED").await() else ref.delete().await()
+        Unit
+    }
 
     fun observeAllUsers(): Flow<List<UserProfile>> = flow {
         val uid = requireUserId()

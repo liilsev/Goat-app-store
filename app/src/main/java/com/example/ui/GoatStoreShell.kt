@@ -68,6 +68,8 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.ui.screens.PublisherRequests
+import com.example.ui.screens.AccessCards
 import androidx.compose.material3.TextButton
 import com.google.firebase.auth.auth
 import com.google.firebase.Firebase
@@ -159,6 +161,9 @@ fun GoatStoreShell(
     val permissionHealth by viewModel.permissionHealth.collectAsStateWithLifecycle()
     val vaultState by viewModel.vaultState.collectAsStateWithLifecycle()
     val releasesState by viewModel.selectedAppReleases.collectAsStateWithLifecycle()
+    val publisherStatus by viewModel.publisherStatus.collectAsStateWithLifecycle()
+    val publishers by viewModel.publishers.collectAsStateWithLifecycle()
+    val canPublish = publisherStatus == "APPROVED"
 
     val currentUid = remember(profile?.userId, vaultState.isAdminUser) {
         viewModel.currentUserId().ifBlank { profile?.userId.orEmpty() }
@@ -170,7 +175,7 @@ fun GoatStoreShell(
         (myPublishedAppsState as? UiState.Success)?.data?.count { it.visibility == "PENDING_REVIEW" } ?: 0
     }
 
-    val visibleTabs = remember(vaultState.isAdminUser) {
+    val visibleTabs = remember(vaultState.isAdminUser, canPublish) {
         if (guestAccount != null) {
             mainTabs.filter { it.tab == MainTab.STORE || it.tab == MainTab.DASHBOARD }
                 .map { if (it.tab == MainTab.DASHBOARD) it.copy(labelRes = R.string.tab_account) else it }
@@ -180,7 +185,7 @@ fun GoatStoreShell(
             mainTabs.filter {
                 it.tab == MainTab.STORE ||
                     it.tab == MainTab.DOWNLOADS ||
-                    it.tab == MainTab.PUBLISH ||
+                    (it.tab == MainTab.PUBLISH && canPublish) ||
                     it.tab == MainTab.DASHBOARD
             }
         }
@@ -197,6 +202,10 @@ fun GoatStoreShell(
         if (!vaultState.isAdminUser && (currentTab == MainTab.ANALYTICS || currentTab == MainTab.ADMIN)) {
             currentTab = MainTab.STORE
         }
+    }
+
+    LaunchedEffect(canPublish, currentTab) {
+        if (!canPublish && currentTab == MainTab.PUBLISH) currentTab = MainTab.DASHBOARD
     }
 
     LaunchedEffect(viewModel) {
@@ -331,7 +340,19 @@ fun GoatStoreShell(
                                     MainTab.DASHBOARD -> if (guestAccount != null) {
                                         Box(Modifier.padding(16.dp)) { guestAccount() }
                                     } else DashboardScreen(
-                                        accountCard = { SessionAccountCard(profile?.displayName.orEmpty()) },
+                                        canPublish = canPublish,
+                                        accountCard = {
+                                            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                                SessionAccountCard(profile?.displayName.orEmpty())
+                                                AccessCards(
+                                                    publisherStatus = publisherStatus,
+                                                    isAdmin = vaultState.isAdminUser,
+                                                    onRequestPublisher = { viewModel.requestPublisher() },
+                                                    onUnlockAdmin = { viewModel.unlockAdmin(it) },
+                                                    onOpenAdmin = { currentTab = MainTab.ADMIN }
+                                                )
+                                            }
+                                        },
                                         appsState = appsState,
                                         downloadsState = downloadsState,
                                         installedMap = installedMap,
@@ -427,6 +448,9 @@ fun GoatStoreShell(
                                             onDeleteCrashReport = { viewModel.deleteCrashReport(it) },
                                             onApproveApp = { viewModel.approveApp(it) },
                                             onRejectApp = { app, reason -> viewModel.rejectApp(app, reason) },
+                                            publisherRequests = {
+                                                PublisherRequests(publishers) { uid, ok -> viewModel.setPublisher(uid, ok) }
+                                            },
                                             onMessage = { msg ->
                                                 snackbarHostState.tryShow(scope, msg)
                                             }

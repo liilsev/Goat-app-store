@@ -90,7 +90,8 @@ fun DashboardScreen(
     onOpenPublish: () -> Unit = {},
     onSignOut: () -> Unit,
     onMessage: (String) -> Unit,
-    accountCard: @Composable () -> Unit = {}
+    accountCard: @Composable () -> Unit = {},
+    canPublish: Boolean = false
 ) {
     val context = LocalContext.current
     val notifPermissionLauncher = rememberLauncherForActivityResult(
@@ -174,6 +175,7 @@ fun DashboardScreen(
         }
 
         // Publisher Studio quick card
+        if (canPublish) {
         item {
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -212,6 +214,7 @@ fun DashboardScreen(
                     }
                 }
             }
+        }
         }
 
         // Secure Auto-Install Permission Deck

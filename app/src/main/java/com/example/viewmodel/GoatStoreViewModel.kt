@@ -8,6 +8,7 @@ import com.example.BuildConfig
 import com.example.GoatStoreApp
 import com.example.background.GoatUpdateJobService
 import com.example.data.GoatRepository
+import com.example.data.Publisher
 import com.example.installer.ApkInstallerManager
 import com.example.installer.GoatDeviceAdminReceiver
 import com.example.model.AdminGrant
@@ -118,30 +119,59 @@ class GoatStoreViewModel(
             userStreamsJob = viewModelScope.launch { collectApps(isAdmin = false) }
             return
         }
+        // Admin screens stay closed until the admin password is entered in this session.
+        isAdminFlag.value = false
+        _vaultState.value = AdminVaultState(loading = false)
         viewModelScope.launch {
-            val adminRes = repository.checkIsAdmin()
-            val admin = adminRes.getOrDefault(false)
-            isAdminFlag.value = admin
-            _vaultState.value = _vaultState.value.copy(
-                isAdminUser = admin,
-                loading = admin
-            )
-
             repository.ensureUserProfile(installedCount = _installedMap.value.size)
             repository.recordAnalyticsEvent(eventType = "SESSION_ACTIVE")
             flushPendingCrash()
-            startCoreStreams(admin)
+            startCoreStreams(false)
+        }
+    }
 
-            if (admin) {
-                loadVaultConfig()
-            } else {
-                _vaultState.value = AdminVaultState(
-                    loading = false,
-                    isAdminUser = false,
-                    hasVaultPasscode = false,
-                    unlocked = false
-                )
-            }
+    private val _publisherStatus = MutableStateFlow<String?>(null)
+    val publisherStatus: StateFlow<String?> = _publisherStatus.asStateFlow()
+
+    private val _publishers = MutableStateFlow<List<Publisher>>(emptyList())
+    val publishers: StateFlow<List<Publisher>> = _publishers.asStateFlow()
+
+    fun unlockAdmin(password: String) {
+        if (isGuest || password.isBlank()) return
+        viewModelScope.launch {
+            repository.unlockAdmin(password)
+                .onSuccess {
+                    isAdminFlag.value = true
+                    _vaultState.value = AdminVaultState(
+                        loading = false,
+                        isAdminUser = true,
+                        hasVaultPasscode = true,
+                        unlocked = true
+                    )
+                    startCoreStreams(true)
+                    startAdminStreams()
+                    _messages.tryEmit("Admin dashboard unlocked.")
+                }
+                .onFailure { err ->
+                    val denied = (err as? FirebaseFirestoreException)?.code ==
+                        FirebaseFirestoreException.Code.PERMISSION_DENIED
+                    _messages.tryEmit(if (denied) "Wrong admin password." else err.localizedMessage ?: "Could not unlock.")
+                }
+        }
+    }
+
+    fun requestPublisher() {
+        viewModelScope.launch {
+            repository.requestPublisher()
+                .onSuccess { _messages.tryEmit("Request sent. An admin has to approve it.") }
+                .onFailure { _messages.tryEmit(it.localizedMessage ?: "Could not send the request.") }
+        }
+    }
+
+    fun setPublisher(uid: String, approve: Boolean) {
+        viewModelScope.launch {
+            repository.setPublisher(uid, approve)
+                .onFailure { _messages.tryEmit(it.localizedMessage ?: "Could not save.") }
         }
     }
 
@@ -188,6 +218,11 @@ class GoatStoreViewModel(
                     }
             }
             launch { collectApps(isAdmin) }
+            launch {
+                repository.observeMyPublisherStatus()
+                    .catch { /* Stays hidden until it can be read. */ }
+                    .collect { _publisherStatus.value = it }
+            }
             launch {
                 repository.observeMyPublishedApps()
                     .map<List<ManagedApp>, UiState<List<ManagedApp>>> { UiState.Success(it) }
@@ -236,6 +271,11 @@ class GoatStoreViewModel(
     private fun startAdminStreams() {
         adminStreamsJob?.cancel()
         adminStreamsJob = viewModelScope.launch {
+            launch {
+                repository.observePublishers()
+                    .catch { error -> _messages.tryEmit(unwrapToError(error, "Unable to load publishers.").message) }
+                    .collect { _publishers.value = it }
+            }
             launch {
                 repository.observeAllUsers()
                     .catch { error ->
@@ -602,7 +642,9 @@ class GoatStoreViewModel(
 
     fun lockVault() {
         adminStreamsJob?.cancel()
-        _vaultState.value = _vaultState.value.copy(unlocked = false, errorMessage = null)
+        isAdminFlag.value = false
+        _vaultState.value = AdminVaultState(loading = false)
+        startCoreStreams(false)
     }
 
     // --- Admin Actions ---

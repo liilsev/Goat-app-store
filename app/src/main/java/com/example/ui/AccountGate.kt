@@ -2,6 +2,9 @@ package com.example.ui
 
 import android.content.Context
 import android.content.Intent
+import com.example.auth.ensureGoatProfile
+import com.example.auth.connectGoogleAccount
+import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -61,6 +64,15 @@ fun AccountGate(
     val approval = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh++ }
 
     val account = linked
+    // Asked once per account, so dismissing it or signing out does not bring it back.
+    LaunchedEffect(account?.state, account?.email) {
+        val email = account?.email.orEmpty()
+        if (!configured || account?.state != LinkState.READY || email.isBlank()) return@LaunchedEffect
+        val prefs = context.getSharedPreferences("goat_link", Context.MODE_PRIVATE)
+        if (prefs.getString("asked", null) == email) return@LaunchedEffect
+        prefs.edit().putString("asked", email).apply()
+        if (connectGoogleAccount(context, email)) ensureGoatProfile(context)
+    }
     when {
         account == null -> ClearGlassBackdrop {
             CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -103,6 +115,6 @@ fun LinkedAccountCard(account: LinkedAccount, onSignIn: (() -> Unit)? = null) {
         avatar = account.avatar,
     ) {
         Button(onClick = { context.open(AccountLink.manageIntent()) }) { Text("Manage in Goat Account") }
-        if (onSignIn != null) TextButton(onClick = onSignIn) { Text("Sign in to publish and sync") }
+        if (onSignIn != null) TextButton(onClick = onSignIn) { Text("Connect this account") }
     }
 }

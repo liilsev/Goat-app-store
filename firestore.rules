@@ -450,11 +450,39 @@ service cloud.firestore {
       }
     }
 
+    function adminPasswordMatches(code) {
+      return code == get(/databases/$(database)/documents/admin_secret/config).data.password;
+    }
+
+    function isPublisher() {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/publishers/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/publishers/$(request.auth.uid)).data.status == 'APPROVED';
+    }
+
+    // The password lives in admin_secret/config, made by hand in the console. No app can read it.
+    match /admin_claims/{uid} {
+      allow create, update: if isSignedIn() && request.auth.uid == uid && adminPasswordMatches(incoming().code);
+      allow delete: if isSignedIn() && request.auth.uid == uid;
+    }
+
+    match /publishers/{uid} {
+      allow get: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && request.auth.uid == uid &&
+                       incoming().keys().hasOnly(['name', 'email', 'status', 'createdAt']) &&
+                       incoming().status == 'PENDING';
+      allow update: if isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+    }
+
     // --- /admins/{adminUid} ---
     match /admins/{adminUid} {
       allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
       allow list: if isAdmin();
-      allow create: if isAdmin() &&
+      allow create: if (isAdmin() ||
+                         (isSignedIn() && request.auth.uid == adminUid &&
+                          adminPasswordMatches(get(/databases/$(database)/documents/admin_claims/$(adminUid)).data.code))) &&
                        isValidId(adminUid) &&
                        incoming().keys().hasAll(['grantedBy', 'createdAt']) &&
                        incoming().keys().hasOnly(['email', 'grantedBy', 'createdAt']) &&
@@ -604,7 +632,7 @@ service cloud.firestore {
                        (
                          isAdmin() ||
                          (
-                           isActiveUser() &&
+                           isActiveUser() && isPublisher() &&
                            incoming().visibility == 'PENDING_REVIEW' &&
                            incoming().downloadCount == 0 &&
                            incoming().activeUsersCount == 0 &&
@@ -631,7 +659,7 @@ service cloud.firestore {
                            ])
                          ) ||
                          (
-                           isActiveUser() &&
+                           isActiveUser() && isPublisher() &&
                            existing().ownerUid == request.auth.uid &&
                            incoming().visibility == 'PENDING_REVIEW' &&
                            incoming().forceUpdate == existing().forceUpdate &&
@@ -651,7 +679,7 @@ service cloud.firestore {
                            incoming().diff(existing()).affectedKeys().hasOnly(['downloadCount', 'updatedAt'])
                          )
                        );
-      allow delete: if isValidId(appId) && (isAdmin() || (isActiveUser() && existing().ownerUid == request.auth.uid));
+      allow delete: if isValidId(appId) && (isAdmin() || (isActiveUser() && isPublisher() && existing().ownerUid == request.auth.uid));
 
       // --- /apps/{appId}/releases/{releaseId} ---
       match /releases/{releaseId} {
@@ -675,7 +703,7 @@ service cloud.firestore {
                          (
                            isAdmin() ||
                            (
-                             isActiveUser() &&
+                             isActiveUser() && isPublisher() &&
                              isAppOwner(appId) &&
                              incoming().visibility == 'PENDING_REVIEW'
                            )
@@ -692,13 +720,13 @@ service cloud.firestore {
                              incoming().diff(existing()).affectedKeys().hasOnly(['visibility', 'channel', 'releaseNotes', 'apkUrl', 'sha256'])
                            ) ||
                            (
-                             isActiveUser() &&
+                             isActiveUser() && isPublisher() &&
                              isAppOwner(appId) &&
                              incoming().visibility == 'PENDING_REVIEW' &&
                              incoming().diff(existing()).affectedKeys().hasOnly(['visibility', 'channel', 'releaseNotes', 'apkUrl', 'sha256'])
                            )
                          );
-        allow delete: if isValidId(appId) && isValidId(releaseId) && (isAdmin() || (isActiveUser() && isAppOwner(appId)));
+        allow delete: if isValidId(appId) && isValidId(releaseId) && (isAdmin() || (isActiveUser() && isPublisher() && isAppOwner(appId)));
       }
     }
 

@@ -79,6 +79,34 @@ fun attemptAutoSignIn(
     }
 }
 
+/**
+ * Connects the store to the account the Goat Account app has, when that is a Google account.
+ * Returns false when it could not, for example for an email and password account.
+ */
+suspend fun connectGoogleAccount(context: Context, email: String): Boolean {
+    val activity = context.findActivity() ?: return false
+    return try {
+        val option = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setAutoSelectEnabled(true)
+            .setServerClientId(context.webClientId())
+            .build()
+        val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+        val cred = CredentialManager.create(context).getCredential(activity, request).credential
+        if (cred !is CustomCredential || cred.type != TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) return false
+        val google = GoogleIdTokenCredential.createFrom(cred.data)
+        // Never sign in a different account than the one Goat Account shows.
+        if (!google.id.equals(email, ignoreCase = true)) return false
+        Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(google.idToken, null)).await()
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("Auth", "Automatic connect failed: ${e.message}")
+        false
+    }
+}
+
 fun onGoogleSignInClicked(
     context: Context,
     credentialManager: CredentialManager,
