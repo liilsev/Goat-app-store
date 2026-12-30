@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit
 
 /** The store's own file server (worker/goat-store-files.js), which keeps APKs in a private repo. */
 object StoreFiles {
-    private const val BASE = "https://goat-store-files.liilsev.workers.dev"
+    private const val BASE = "https://goat-app-store.liilsev.workers.dev"
     // The server takes 100 MB at a time, so bigger APKs go up in parts.
     private const val PART_BYTES = 100L * 1000 * 1000
     private const val MAX_BYTES = 20 * PART_BYTES
