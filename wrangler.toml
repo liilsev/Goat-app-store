@@ -1,0 +1,4 @@
+# For Cloudflare when it builds from the repository root (worker/wrangler.toml is the same, for root "worker").
+name = "goat-app-store"
+main = "worker/goat-store-files.js"
+compatibility_date = "2026-12-01"
