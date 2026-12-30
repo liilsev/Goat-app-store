@@ -606,6 +606,19 @@ service cloud.firestore {
     }
 
     // --- /apps/{appId} ---
+    // Up to five small pictures per app. A publisher can change them only while the app
+    // is not live, so what users see has been reviewed.
+    match /apps/{appId}/screenshots/{shotId} {
+      allow get, list: if get(/databases/$(database)/documents/apps/$(appId)).data.visibility == 'STORE' ||
+                          isAdmin() || isAppOwner(appId);
+      allow create, update: if shotId in ['0', '1', '2', '3', '4'] &&
+                              incoming().keys().hasOnly(['data']) &&
+                              incoming().data is bytes && incoming().data.size() < 400000 &&
+                              (isAdmin() || (isPublisher() && isAppOwner(appId) &&
+                               get(/databases/$(database)/documents/apps/$(appId)).data.visibility != 'STORE'));
+      allow delete: if isAdmin() || isAppOwner(appId);
+    }
+
     match /apps/{appId} {
       allow get: if isValidId(appId) && (existing().visibility == 'STORE' || (isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin())));
       allow list: if resource.data.visibility == 'STORE' || (isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin()));

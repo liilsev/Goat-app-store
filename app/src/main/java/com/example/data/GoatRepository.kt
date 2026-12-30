@@ -18,6 +18,7 @@ import com.example.security.VaultCrypto
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.Blob
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -583,6 +584,19 @@ class GoatRepository(private val db: FirebaseFirestore) {
         Unit
     }
 
+    suspend fun saveScreenshots(appId: String, shots: List<ByteArray>): Result<Unit> = runCatching {
+        val folder = db.collection("apps").document(appId).collection("screenshots")
+        shots.forEachIndexed { index, bytes ->
+            folder.document(index.toString()).set(mapOf("data" to Blob.fromBytes(bytes))).await()
+        }
+        for (index in shots.size until 5) folder.document(index.toString()).delete().await()
+    }
+
+    suspend fun loadScreenshots(appId: String): List<ByteArray> = runCatching {
+        db.collection("apps").document(appId).collection("screenshots").get().await()
+            .documents.sortedBy { it.id }.mapNotNull { it.getBlob("data")?.toBytes() }
+    }.getOrDefault(emptyList())
+
     fun observeAllUsers(): Flow<List<UserProfile>> = flow {
         val uid = requireUserId()
         val path = "store_users"
@@ -870,7 +884,8 @@ class GoatRepository(private val db: FirebaseFirestore) {
         return try {
             val uid = requireUserId()
             val ref = db.collection("apps").document(appId)
-            // Releases go first: the rules need the app to still exist to allow it.
+            // Screenshots and releases go first: the rules need the app to still exist to allow it.
+            runCatching { saveScreenshots(appId, emptyList()).getOrThrow() }
             runCatching {
                 val releases = ref.collection("releases")
                 val mine = if (checkIsAdmin().getOrDefault(false)) releases else releases.whereEqualTo("publishedBy", uid)

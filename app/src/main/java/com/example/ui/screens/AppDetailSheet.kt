@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import com.example.ui.components.ScreenshotStrip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -255,6 +256,8 @@ fun AppDetailSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+
+            ScreenshotStrip(app.id)
 
             if (app.releaseNotes.isNotBlank()) {
                 GlassCard(modifier = Modifier.fillMaxWidth()) {

@@ -7,6 +7,9 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.components.LocalScreenshotDraft
+import com.example.ui.components.LocalScreenshotLoader
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -95,7 +98,10 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             LaunchedEffect(vm) { vm.resumeIfStopped() }
-            content(vm)
+            CompositionLocalProvider(
+                LocalScreenshotDraft provides vm.screenshotDraft,
+                LocalScreenshotLoader provides vm::loadScreenshots,
+            ) { content(vm) }
         }
     }
 

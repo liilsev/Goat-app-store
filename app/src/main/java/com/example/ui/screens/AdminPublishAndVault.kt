@@ -6,6 +6,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import com.example.ui.components.ScreenshotPicker
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -435,6 +436,8 @@ fun AdminPublishPanel(
                     Switch(checked = forceUpdate, onCheckedChange = { forceUpdate = it }, enabled = enabled)
                 }
             }
+
+            ScreenshotPicker(enabled = enabled)
 
             Button(
                 onClick = {

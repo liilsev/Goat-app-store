@@ -1,6 +1,10 @@
 package com.example.viewmodel
 
 import android.content.Context
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.example.data.compressScreenshot
+import androidx.compose.runtime.mutableStateListOf
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -658,6 +662,20 @@ class GoatStoreViewModel(
 
     // --- Admin Actions ---
 
+    val screenshotDraft = mutableStateListOf<Uri>()
+
+    suspend fun loadScreenshots(appId: String): List<ByteArray> = repository.loadScreenshots(appId)
+
+    private suspend fun uploadScreenshots(appId: String) {
+        if (screenshotDraft.isEmpty()) return
+        val picked = screenshotDraft.toList()
+        runCatching {
+            val shots = withContext(Dispatchers.IO) { picked.map { compressScreenshot(appContext, it) } }
+            repository.saveScreenshots(appId, shots).getOrThrow()
+        }.onSuccess { screenshotDraft.clear() }
+            .onFailure { _messages.tryEmit("The app was saved, but its screenshots were not: ${it.localizedMessage}") }
+    }
+
     fun publishAppOrRelease(
         existingAppId: String?,
         name: String,
@@ -706,6 +724,7 @@ class GoatStoreViewModel(
                 iconUrl = iconUrl
             )
             res.onSuccess { appId ->
+                uploadScreenshots(appId)
                 if (isAdminFlag.value) {
                     _messages.tryEmit("Published $name v$versionName ($channel).")
                     if (_profile.value?.notifyReleases == true && visibility == "STORE") {
