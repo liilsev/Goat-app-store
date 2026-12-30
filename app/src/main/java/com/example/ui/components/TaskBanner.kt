@@ -1,10 +1,12 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -12,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.ObsidianBg
 
 /** Something in progress: an upload, a download or an install. A negative percent has no bar value. */
 data class Task(val title: String, val step: String, val percent: Int, val upload: Boolean = false)
@@ -19,7 +22,8 @@ data class Task(val title: String, val step: String, val percent: Int, val uploa
 @Composable
 fun TaskBanner(tasks: Collection<Task>, modifier: Modifier = Modifier) {
     if (tasks.isEmpty()) return
-    GlassCard(modifier.fillMaxWidth()) {
+    // Solid behind the glass, like the bottom bar, so it reads clearly.
+    GlassCard(modifier.fillMaxWidth().background(ObsidianBg.copy(alpha = 0.94f), RoundedCornerShape(22.dp))) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             tasks.forEach { task ->
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
