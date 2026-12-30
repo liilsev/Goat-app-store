@@ -133,9 +133,9 @@ fun StoreScreen(
                 },
                 shape = RoundedCornerShape(50),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color.White,
-                    unfocusedContainerColor = Color.White,
-                    unfocusedBorderColor = Color.Transparent
+                    focusedContainerColor = Color.White.copy(alpha = 0.10f),
+                    unfocusedContainerColor = Color.White.copy(alpha = 0.06f),
+                    unfocusedBorderColor = Color.White.copy(alpha = 0.22f)
                 )
             )
         }

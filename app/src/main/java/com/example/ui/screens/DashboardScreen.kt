@@ -31,6 +31,7 @@ import com.example.model.PermissionHealth
 import com.example.model.UiState
 import com.example.model.UserProfile
 import com.example.ui.components.GlassCard
+import com.example.ui.theme.GlassBodyTint
 
 /** The Account tab: who is signed in, publishing, permissions and update settings. */
 @Composable
@@ -145,7 +146,7 @@ fun DashboardScreen(
 
 @Composable
 private fun Panel(title: String, background: Color? = null, content: @Composable () -> Unit) {
-    GlassCard(modifier = Modifier.fillMaxWidth(), backgroundColor = background ?: Color.White) {
+    GlassCard(modifier = Modifier.fillMaxWidth(), backgroundColor = background ?: GlassBodyTint) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
             content()
