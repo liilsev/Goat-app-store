@@ -83,7 +83,7 @@ class ScreenshotTest {
             onSendTestNotification = {}, onCancelOrDeleteDownload = {}, onSignOut = {}, onMessage = {},
             accountCard = {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    AccountCard("Goat Member", "@goat", 6904337568, "member@example.com", null)
+                    AccountCard("Goat Member", "@goat", 6904337568, "member@example.com", null, createdAt = 1_780_000_000_000, bio = "Making Goat apps.")
                     AccessCards(null, false, {}, {}, {})
                 }
             },

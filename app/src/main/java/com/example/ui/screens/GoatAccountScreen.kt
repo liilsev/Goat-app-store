@@ -44,6 +44,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import java.text.DateFormat
+import java.util.Date
 import androidx.credentials.CredentialManager
 import com.example.auth.ensureGoatProfile
 import com.example.auth.isServerConfigured
@@ -216,6 +219,18 @@ fun LinkAccountScreen(
 }
 
 @Composable
+private fun Detail(label: String, value: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        Text(
+            value.ifBlank { "Not added" },
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (value.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
 fun AccountCard(
     name: String,
     handle: String,
@@ -223,6 +238,10 @@ fun AccountCard(
     email: String,
     avatar: ByteArray?,
     modifier: Modifier = Modifier,
+    bio: String = "",
+    phone: String = "",
+    createdAt: Long = 0L,
+    avatarUrl: String? = null,
     actions: @Composable () -> Unit = {},
 ) {
     val picture = remember(avatar) {
@@ -234,6 +253,8 @@ fun AccountCard(
                 val circle = Modifier.size(56.dp).clip(CircleShape)
                 if (picture != null) {
                     Image(picture, contentDescription = null, modifier = circle)
+                } else if (avatarUrl != null) {
+                    AsyncImage(avatarUrl, contentDescription = null, modifier = circle)
                 } else {
                     Box(circle.background(MaterialTheme.colorScheme.primaryContainer), Alignment.Center) {
                         Text(
@@ -251,10 +272,16 @@ fun AccountCard(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     if (handle.isNotBlank()) Note(handle)
-                    if (email.isNotBlank()) Note(email)
-                    if (number > 0) Note("Goat ID $number")
                 }
             }
+            Detail("Email", email)
+            Detail("Goat ID", if (number > 0) number.toString() else "")
+            Detail("Phone", phone)
+            Detail("Bio", bio)
+            Detail(
+                "Member since",
+                if (createdAt > 0) DateFormat.getDateInstance(DateFormat.LONG).format(Date(createdAt)) else "",
+            )
             actions()
         }
     }

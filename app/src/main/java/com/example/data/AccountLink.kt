@@ -15,6 +15,9 @@ class LinkedAccount(
     val handle: String = "",
     val number: Long = 0L,
     val avatar: ByteArray? = null,
+    val bio: String = "",
+    val phone: String = "",
+    val createdAt: Long = 0L,
 )
 
 /** Reads who is signed in from the Goat Account app. It never hands out passwords or tokens. */
@@ -49,6 +52,9 @@ object AccountLink {
             handle = reply?.getString("goat_handle").orEmpty(),
             number = reply?.getLong("user_number") ?: 0L,
             avatar = reply?.getByteArray("avatar"),
+            bio = reply?.getString("bio").orEmpty(),
+            phone = reply?.getString("phone").orEmpty(),
+            createdAt = reply?.getLong("created_at") ?: 0L,
         )
     }
 }

@@ -113,6 +113,9 @@ fun LinkedAccountCard(account: LinkedAccount, onSignIn: (() -> Unit)? = null) {
         number = account.number,
         email = account.email,
         avatar = account.avatar,
+        bio = account.bio,
+        phone = account.phone,
+        createdAt = account.createdAt,
     ) {
         Button(onClick = { context.open(AccountLink.manageIntent()) }) { Text("Manage in Goat Account") }
         if (onSignIn != null) TextButton(onClick = onSignIn) { Text("Connect this account") }

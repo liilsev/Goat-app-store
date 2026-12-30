@@ -3,6 +3,8 @@ package com.example.auth
 import android.content.Context
 import android.util.Log
 import com.example.R
+import com.example.data.LinkState
+import com.example.data.LinkedAccount
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.UserProfileChangeRequest
@@ -29,6 +31,23 @@ fun goatNumber(uid: String): Long {
     for (i in 0 until 8) value = (value shl 8) or (digest[i].toLong() and 0xFFL)
     return 1_000_000_000L + ((value and Long.MAX_VALUE) % 9_000_000_000L)
 }
+
+/** The signed-in user's own Goat profile, from the same document the Goat Account app edits. */
+suspend fun readGoatProfile(context: Context): LinkedAccount? = runCatching {
+    val user = Firebase.auth.currentUser ?: return null
+    val doc = FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id))
+        .collection("users").document(user.uid).get().await()
+    LinkedAccount(
+        state = LinkState.READY,
+        email = user.email.orEmpty(),
+        name = doc.getString("displayName").orEmpty(),
+        handle = doc.getString("goatHandle").orEmpty(),
+        number = doc.getLong("userNumber") ?: 0L,
+        bio = doc.getString("bio").orEmpty(),
+        phone = doc.getString("phoneNumber").orEmpty(),
+        createdAt = doc.getTimestamp("createdAt")?.toDate()?.time ?: 0L,
+    )
+}.getOrNull()
 
 /** Creates users/{uid} in the shape the Goat Account app uses, when it is not there yet. */
 fun ensureGoatProfile(context: Context, chosenName: String = "") {

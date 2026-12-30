@@ -68,6 +68,11 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.ui.theme.ObsidianBg
+import com.example.data.LinkedAccount
+import com.example.data.LinkState
+import com.example.auth.readGoatProfile
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.draw.shadow
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.example.ui.screens.PublisherRequests
@@ -104,12 +109,28 @@ private fun SessionAccountCard(storeName: String) {
     val user = Firebase.auth.currentUser ?: return
     var message by remember { mutableStateOf("") }
     val installed = remember { AccountLink.isInstalled(context) }
+    // Picture and details from the Goat Account app when it holds this same account,
+    // otherwise from the profile document. Read again after editing it over there.
+    var refresh by remember { mutableStateOf(0) }
+    LifecycleResumeEffect(user.uid) {
+        refresh++
+        onPauseOrDispose {}
+    }
+    val info by produceState<LinkedAccount?>(null, user.uid, refresh) {
+        val linked = AccountLink.read(context)
+            .takeIf { it.state == LinkState.READY && it.email.equals(user.email, ignoreCase = true) }
+        value = linked ?: readGoatProfile(context)
+    }
     AccountCard(
-        name = user.displayName?.ifBlank { null } ?: storeName,
-        handle = "",
-        number = goatNumber(user.uid),
+        name = info?.name?.ifBlank { null } ?: user.displayName?.ifBlank { null } ?: storeName,
+        handle = info?.handle.orEmpty(),
+        number = info?.number?.takeIf { it > 0 } ?: goatNumber(user.uid),
         email = user.email.orEmpty(),
-        avatar = null
+        avatar = info?.avatar,
+        bio = info?.bio.orEmpty(),
+        phone = info?.phone.orEmpty(),
+        createdAt = info?.createdAt?.takeIf { it > 0 } ?: user.metadata?.creationTimestamp ?: 0L,
+        avatarUrl = user.photoUrl?.toString()
     ) {
         if (installed) {
             TextButton(onClick = { runCatching { context.startActivity(AccountLink.manageIntent()) } }) {
@@ -590,6 +611,7 @@ private fun GlassFloatingNavBar(
             .widthIn(max = 520.dp)
             .height(68.dp)
             .clip(shape)
+            .background(ObsidianBg.copy(alpha = 0.94f), shape)
             .background(fillBrush, shape)
             .border(1.dp, rimBrush, shape)
             .padding(horizontal = if (tabs.size >= 5) 4.dp else 8.dp, vertical = 6.dp),
