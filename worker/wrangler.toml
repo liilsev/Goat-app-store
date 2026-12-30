@@ -1,0 +1,3 @@
+name = "goat-store-files"
+main = "goat-store-files.js"
+compatibility_date = "2026-12-01"
