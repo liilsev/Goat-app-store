@@ -3,6 +3,7 @@ package com.example.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.net.Uri
 import android.util.Base64
 import java.io.ByteArrayOutputStream
@@ -43,8 +44,7 @@ fun encodeIcon(context: Context, uri: Uri): String {
     val decoded = open().use {
         BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
     } ?: error("That file is not a picture.")
-    val side = minOf(decoded.width, decoded.height)
-    val square = Bitmap.createBitmap(decoded, (decoded.width - side) / 2, (decoded.height - side) / 2, side, side)
+    val square = fillSquare(decoded)
     val icon = Bitmap.createScaledBitmap(square, 192, 192, true)
     var quality = 90
     while (true) {
@@ -60,3 +60,30 @@ fun encodeIcon(context: Context, uri: Uri): String {
 
 /** Matches the limit in firestore.rules. */
 const val MAX_ICON_LENGTH = 40_000
+
+/** Cuts away a picture's see-through margin, so the logo fills its icon, and makes it square. */
+fun fillSquare(source: Bitmap): Bitmap {
+    val width = source.width
+    val height = source.height
+    val pixels = IntArray(width * height)
+    source.getPixels(pixels, 0, width, 0, 0, width, height)
+    var left = width
+    var top = height
+    var right = -1
+    var bottom = -1
+    for (y in 0 until height) for (x in 0 until width) {
+        if ((pixels[y * width + x] ushr 24) > 24) {
+            left = minOf(left, x)
+            right = maxOf(right, x)
+            top = minOf(top, y)
+            bottom = maxOf(bottom, y)
+        }
+    }
+    if (right < 0) return source
+    val w = right - left + 1
+    val h = bottom - top + 1
+    val side = maxOf(w, h)
+    val square = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+    Canvas(square).drawBitmap(Bitmap.createBitmap(source, left, top, w, h), (side - w) / 2f, (side - h) / 2f, null)
+    return square
+}

@@ -4,7 +4,8 @@ import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.Build
 import android.util.Base64
-import java.nio.ByteBuffer
+import android.graphics.BitmapFactory
+import com.example.data.fillSquare
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -320,20 +321,24 @@ fun AppMonogramAvatar(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = initials,
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-            color = Color.White,
-            maxLines = 1
-        )
         val model: Any? = remember(iconUrl) {
             when {
                 iconUrl.startsWith("https://") -> iconUrl
                 iconUrl.startsWith("data:image/") -> runCatching {
-                    ByteBuffer.wrap(Base64.decode(iconUrl.substringAfter(","), Base64.DEFAULT))
+                    val bytes = Base64.decode(iconUrl.substringAfter(","), Base64.DEFAULT)
+                    fillSquare(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
                 }.getOrNull()
                 else -> null
             }
+        }
+        // Initials only when there is no picture: they would show through a see-through icon.
+        if (model == null) {
+            Text(
+                text = initials,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = Color.White,
+                maxLines = 1
+            )
         }
         if (model != null) {
             AsyncImage(

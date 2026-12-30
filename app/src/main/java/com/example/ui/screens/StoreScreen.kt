@@ -252,7 +252,7 @@ private fun StoreAppCard(
             .testTag("app_card_${app.packageName}")
     ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            AppMonogramAvatar(appName = app.name, accentHex = app.accentHex, size = 72.dp, iconUrl = app.iconUrl)
+            AppMonogramAvatar(appName = app.name, accentHex = app.accentHex, size = 112.dp, iconUrl = app.iconUrl)
             Spacer(Modifier.height(10.dp))
             Text(
                 app.name,
