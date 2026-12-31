@@ -721,11 +721,19 @@ class GoatRepository(private val db: FirebaseFirestore) {
             val cleanHex = if (accentHex.matches(Regex("^#[0-9a-fA-F]{6}$"))) accentHex else "#10B981"
             val effectiveVisibility = if (isAdmin) visibility else "PENDING_REVIEW"
             val effectiveForceUpdate = if (isAdmin) forceUpdate else false
-            val effectivePublisherName = publisherNameOverride.trim()
-                .ifBlank { user?.displayName?.trim().orEmpty() }
-                .ifBlank { user?.email?.substringBefore("@")?.trim().orEmpty() }
-                .ifBlank { "Publisher" }
-                .take(80)
+            // Every app published through the admin dashboard carries the official
+            // Goat Team® identity, no matter what (if anything) was typed into the
+            // publisher field — this is not a default, it's enforced.
+            val effectivePublisherName = if (isAdmin) {
+                ManagedApp.OFFICIAL_PUBLISHER_NAME
+            } else {
+                publisherNameOverride.trim()
+                    .ifBlank { user?.displayName?.trim().orEmpty() }
+                    .ifBlank { user?.email?.substringBefore("@")?.trim().orEmpty() }
+                    .ifBlank { "Publisher" }
+                    .take(80)
+            }
+            val effectiveIsOfficialPublisher = isAdmin
 
             val appRef = if (!existingAppId.isNullOrBlank()) {
                 db.collection("apps").document(existingAppId)
@@ -739,6 +747,7 @@ class GoatRepository(private val db: FirebaseFirestore) {
                 val payload = mapOf(
                     "ownerUid" to uid,
                     "publisherName" to effectivePublisherName,
+                    "isOfficialPublisher" to effectiveIsOfficialPublisher,
                     "visibility" to effectiveVisibility,
                     "name" to cleanName,
                     "packageName" to cleanPkg,
@@ -767,6 +776,7 @@ class GoatRepository(private val db: FirebaseFirestore) {
             } else {
                 val updates = mutableMapOf<String, Any>(
                     "publisherName" to effectivePublisherName,
+                    "isOfficialPublisher" to effectiveIsOfficialPublisher,
                     "name" to cleanName,
                     "packageName" to cleanPkg,
                     "category" to category,

@@ -33,22 +33,31 @@ class InstallStatusReceiver : BroadcastReceiver() {
                 }
                 if (confirmIntent != null) {
                     confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    // The direct launch is attempted as a fast path (it shows the
+                    // dialog immediately while the app is in the foreground), but
+                    // it can be silently dropped by background-activity-launch
+                    // restrictions with no exception — especially on MIUI — so a
+                    // notification carrying the same confirm intent always goes
+                    // out too. A tap on it is never subject to that restriction,
+                    // so it's the only path guaranteed to work.
                     try {
                         context.startActivity(confirmIntent)
                     } catch (e: Exception) {
-                        Log.w("InstallStatus", "Could not launch confirmation intent", e)
-                        UpdateNotifier.notifyInstallResult(
-                            context,
-                            "Action needed: $label",
-                            "Open Goat Store to confirm installation.",
-                            packageName.hashCode()
-                        )
+                        Log.w("InstallStatus", "Could not launch confirmation intent directly", e)
                     }
+                    UpdateNotifier.notifyInstallAction(context, confirmIntent, label, packageName.hashCode())
+                } else {
+                    Log.e("InstallStatus", "No confirmation intent for $packageName; cannot finish install.")
+                    InstallResults.finish(
+                        sessionId,
+                        Result.failure(IllegalStateException("Installer did not provide a confirmation screen."))
+                    )
                 }
             }
 
             PackageInstaller.STATUS_SUCCESS -> {
                 Log.i("InstallStatus", "Installed $packageName successfully")
+                UpdateNotifier.clearInstallAction(context, packageName.hashCode())
                 UpdateNotifier.notifyInstallResult(
                     context,
                     "$label installed",
@@ -59,6 +68,7 @@ class InstallStatusReceiver : BroadcastReceiver() {
 
             else -> {
                 Log.e("InstallStatus", "Install failed ($status) for $packageName: $message")
+                UpdateNotifier.clearInstallAction(context, packageName.hashCode())
                 UpdateNotifier.notifyInstallResult(
                     context,
                     "Install failed: $label",

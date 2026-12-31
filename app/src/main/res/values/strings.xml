@@ -7,6 +7,8 @@
     <string name="notif_channel_installs_desc">Download and installation progress and completion alerts.</string>
     <string name="notif_channel_crashes_name">Crash Alerts</string>
     <string name="notif_channel_crashes_desc">High-priority crash and error log notifications.</string>
+    <string name="notif_channel_install_action_name">Install Needs Confirmation</string>
+    <string name="notif_channel_install_action_desc">Tap to finish an install the system could not confirm automatically.</string>
     <string name="tab_store">Store</string>
     <string name="tab_downloads">Downloads</string>
     <string name="tab_publish">Publish</string>

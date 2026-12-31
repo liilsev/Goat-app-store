@@ -90,7 +90,9 @@ fun AdminPublishPanel(
     var targetAppId by remember { mutableStateOf<String?>(null) }
     var name by remember { mutableStateOf("") }
     var packageName by remember { mutableStateOf("") }
-    var publisherName by remember { mutableStateOf("") }
+    var publisherName by remember {
+        mutableStateOf(if (isAdmin) ManagedApp.OFFICIAL_PUBLISHER_NAME else "")
+    }
     var versionName by remember { mutableStateOf("1.0.0") }
     var versionCodeText by remember { mutableStateOf("1") }
     var minSdkText by remember { mutableStateOf("24") }
@@ -111,7 +113,9 @@ fun AdminPublishPanel(
             targetAppId = preselectedApp.id
             name = preselectedApp.name
             packageName = preselectedApp.packageName
-            publisherName = preselectedApp.publisherName
+            // Admin publishes always carry the Goat Team® identity, regardless of
+            // what an app was previously published under.
+            publisherName = if (isAdmin) ManagedApp.OFFICIAL_PUBLISHER_NAME else preselectedApp.publisherName
             category = AppCategory.fromRaw(preselectedApp.category)
             channel = ReleaseChannel.fromRaw(preselectedApp.channel)
             visibility = preselectedApp.visibility
@@ -295,9 +299,19 @@ fun AdminPublishPanel(
             OutlinedTextField(
                 value = publisherName,
                 onValueChange = { publisherName = it },
-                label = { Text("Publisher / Developer Name (optional)") },
+                label = {
+                    Text(if (isAdmin) "Publisher (locked to Goat Team®)" else "Publisher / Developer Name (optional)")
+                },
                 singleLine = true,
-                enabled = enabled,
+                enabled = enabled && !isAdmin,
+                supportingText = {
+                    if (isAdmin) {
+                        Text(
+                            "Apps published from the admin dashboard always show as Goat Team®.",
+                            style = MonoBadgeStyle
+                        )
+                    }
+                },
                 modifier = Modifier.fillMaxWidth()
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

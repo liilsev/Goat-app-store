@@ -98,6 +98,7 @@ data class ManagedApp(
     @DocumentId val id: String = "",
     val ownerUid: String = "",
     val publisherName: String = "",
+    val isOfficialPublisher: Boolean = false,
     val visibility: String = "STORE",
     val name: String = "",
     val packageName: String = "",
@@ -121,7 +122,12 @@ data class ManagedApp(
     val reviewNote: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
-)
+) {
+    companion object {
+        /** Publisher identity used for every app published through the admin dashboard. */
+        const val OFFICIAL_PUBLISHER_NAME: String = "Goat Team\u00AE"
+    }
+}
 
 @Keep
 @IgnoreExtraProperties

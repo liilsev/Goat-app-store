@@ -103,6 +103,7 @@ service cloud.firestore {
     function isValidManagedApp(data) {
       return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
              (!('publisherName' in data) || (data.publisherName is string && data.publisherName.size() <= 80)) &&
+             (!('isOfficialPublisher' in data) || data.isOfficialPublisher is bool) &&
              data.visibility in ['STORE', 'ADMIN_ONLY', 'PENDING_REVIEW', 'REJECTED', 'BANNED'] &&
              data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
              data.packageName is string && data.packageName.size() >= 3 && data.packageName.size() <= 150 &&
@@ -637,12 +638,14 @@ service cloud.firestore {
                          'createdAt', 'updatedAt'
                        ]) &&
                        incoming().keys().hasOnly([
-                         'ownerUid', 'publisherName', 'visibility', 'name', 'packageName', 'category', 'channel',
+                         'ownerUid', 'publisherName', 'isOfficialPublisher', 'visibility', 'name', 'packageName', 'category', 'channel',
                          'description', 'latestVersionName', 'latestVersionCode', 'minSdk',
                          'sizeBytes', 'downloadCount', 'activeUsersCount', 'crashCount',
                          'releaseNotes', 'apkUrl', 'iconUrl', 'sha256', 'accentHex', 'iconSymbol', 'forceUpdate',
                          'reviewNote', 'createdAt', 'updatedAt'
                        ]) &&
+                       // Only an admin-dashboard publish may claim the official badge.
+                       (!('isOfficialPublisher' in incoming()) || incoming().isOfficialPublisher == false || isAdmin()) &&
                        isValidManagedApp(incoming()) &&
                        incoming().ownerUid == request.auth.uid &&
                        isValidTimestamp(incoming().createdAt) &&
@@ -669,7 +672,7 @@ service cloud.firestore {
                          (
                            isAdmin() &&
                            incoming().diff(existing()).affectedKeys().hasOnly([
-                             'publisherName', 'visibility', 'name', 'packageName', 'category', 'channel',
+                             'publisherName', 'isOfficialPublisher', 'visibility', 'name', 'packageName', 'category', 'channel',
                              'description', 'latestVersionName', 'latestVersionCode', 'minSdk',
                              'sizeBytes', 'downloadCount', 'activeUsersCount', 'crashCount',
                              'releaseNotes', 'apkUrl', 'iconUrl', 'sha256', 'accentHex', 'iconSymbol', 'forceUpdate',

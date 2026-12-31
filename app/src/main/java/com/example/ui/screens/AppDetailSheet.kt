@@ -110,17 +110,29 @@ fun AppDetailSheet(
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Text(
-                        text = if (app.publisherName.isNotBlank()) {
-                            "by ${app.publisherName} • ${app.packageName}"
-                        } else {
-                            app.packageName
-                        },
-                        style = MonoBadgeStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (app.publisherName.isNotBlank()) {
+                                "by ${app.publisherName} • ${app.packageName}"
+                            } else {
+                                app.packageName
+                            },
+                            style = MonoBadgeStyle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (app.isOfficialPublisher) {
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.VerifiedUser,
+                                contentDescription = "Official Goat Team publisher",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         StatusPill(
@@ -133,6 +145,13 @@ fun AppDetailSheet(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (app.isOfficialPublisher) {
+                            StatusPill(
+                                text = "Official",
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
                         if (app.visibility == "PENDING_REVIEW") {
                             StatusPill(
                                 text = "Pending Review",
