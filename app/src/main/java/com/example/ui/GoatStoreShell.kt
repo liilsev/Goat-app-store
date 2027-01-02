@@ -167,6 +167,8 @@ private val mainTabs = listOf(
 fun GoatStoreShell(
     viewModel: GoatStoreViewModel,
     initialTabRoute: String? = null,
+    /** A packageName from a goatstore://app/<packageName> link, opening straight to that app. */
+    initialAppPackage: String? = null,
     /** Set when browsing with the Goat Account app's account and no session of our own. */
     guestAccount: (@Composable () -> Unit)? = null
 ) {
@@ -231,6 +233,18 @@ fun GoatStoreShell(
     }
     var detailApp by remember { mutableStateOf<ManagedApp?>(null) }
     var crashDialogApp by remember { mutableStateOf<ManagedApp?>(null) }
+
+    // Re-armed only when a fresh deep link arrives; cleared once matched so a
+    // later catalog refresh doesn't keep reopening a sheet the person dismissed.
+    var pendingDeepLinkPackage by remember(initialAppPackage) { mutableStateOf(initialAppPackage) }
+    LaunchedEffect(pendingDeepLinkPackage, appsState) {
+        val pkg = pendingDeepLinkPackage ?: return@LaunchedEffect
+        val apps = (appsState as? UiState.Success)?.data ?: return@LaunchedEffect
+        val match = apps.firstOrNull { it.packageName == pkg } ?: return@LaunchedEffect
+        currentTab = MainTab.STORE
+        detailApp = match
+        pendingDeepLinkPackage = null
+    }
 
     LaunchedEffect(vaultState.isAdminUser, currentTab) {
         if (!vaultState.isAdminUser && (currentTab == MainTab.ANALYTICS || currentTab == MainTab.ADMIN)) {

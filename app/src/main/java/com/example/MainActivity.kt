@@ -25,6 +25,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.auth.isServerConfigured
 import com.example.data.GoatRepository
+import com.example.deeplink.AppLinks
 import com.example.installer.ApkInstallerManager
 import com.example.notifications.UpdateNotifier
 import com.example.ui.AccountGate
@@ -38,12 +39,14 @@ import com.google.firebase.auth.auth
 
 class MainActivity : ComponentActivity() {
     private var initialTabRoute by mutableStateOf<String?>(null)
+    private var initialAppPackage by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         initialTabRoute = intent?.getStringExtra(UpdateNotifier.EXTRA_TARGET_TAB)
+        initialAppPackage = AppLinks.packageNameFrom(intent?.data)
         val configured = isServerConfigured(this)
         // Android 13+ shows no notifications until asked.
         if (savedInstanceState == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -75,13 +78,18 @@ class MainActivity : ComponentActivity() {
                             GoatStoreShell(
                                 viewModel = vm,
                                 initialTabRoute = initialTabRoute,
+                                initialAppPackage = initialAppPackage,
                                 guestAccount = { LinkedAccountCard(account, onSignIn) }
                             )
                         }
                     }
                 } else {
                     Store(sessionKey = user.uid) { vm ->
-                        GoatStoreShell(viewModel = vm, initialTabRoute = initialTabRoute)
+                        GoatStoreShell(
+                            viewModel = vm,
+                            initialTabRoute = initialTabRoute,
+                            initialAppPackage = initialAppPackage
+                        )
                     }
                 }
             }
@@ -116,5 +124,6 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         initialTabRoute = intent.getStringExtra(UpdateNotifier.EXTRA_TARGET_TAB)
+        initialAppPackage = AppLinks.packageNameFrom(intent.data)
     }
 }
